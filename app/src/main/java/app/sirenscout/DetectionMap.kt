@@ -580,38 +580,53 @@ internal fun MapStylePicker() {
     val lib by VectorLib.state.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val have = remember(lib) { VectorLib.available(context) }
+    val canHave = have || VectorLib.abi() != null
+    var askDownload by remember { mutableStateOf(false) }
+    fun download() = scope.launch {
+        val ok = withContext(Dispatchers.IO) { runCatching { VectorLib.download(context) }.isSuccess }
+        if (ok) MapStyle.set(context, MapStyle.VECTOR)
+    }
+    // Picking Vector before the engine is on the phone asks to download it, then switches.
+    fun pickVector() {
+        when {
+            have -> MapStyle.set(context, MapStyle.VECTOR)
+            lib is VectorLib.State.Downloading -> {}
+            else -> askDownload = true
+        }
+    }
+    if (askDownload) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askDownload = false },
+        title = { Text("Download the vector map?") },
+        text = {
+            Text(
+                "The vector map needs its map engine, a one-time download of about 4 MB (kept separate so the app stays small). " +
+                    "Siren switches to the vector map when it's done; you can remove it later here.",
+            )
+        },
+        confirmButton = { TextButton(onClick = { askDownload = false; download() }) { Text("Download") } },
+        dismissButton = { TextButton(onClick = { askDownload = false }) { Text("Not now") } },
+    )
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable(enabled = have) { MapStyle.set(context, MapStyle.VECTOR) }) {
-            androidx.compose.material3.RadioButton(selected = style == MapStyle.VECTOR, enabled = have, onClick = { MapStyle.set(context, MapStyle.VECTOR) })
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable(enabled = canHave) { pickVector() }) {
+            androidx.compose.material3.RadioButton(selected = style == MapStyle.VECTOR && have, enabled = canHave, onClick = { pickVector() })
             Text("Vector - sharp street names at any zoom", style = MaterialTheme.typography.bodyMedium)
         }
         if (!have) {
-            val abi = VectorLib.abi()
+            val hint = Modifier.padding(start = 48.dp)
             when {
-                abi == null -> Text("Not available for this phone's processor.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                !canHave -> Text("Not available for this phone's processor.", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = hint)
                 lib is VectorLib.State.Downloading -> {
                     val d = lib as VectorLib.State.Downloading
                     Text(
-                        "Downloading… " + (if (d.total > 0) "${d.done * 100 / d.total}%" else "${d.done / 1_000_000} MB"),
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 48.dp),
+                        "Downloading the vector map… " + (if (d.total > 0) "${d.done * 100 / d.total}%" else "${d.done / 1_000_000} MB"),
+                        style = MaterialTheme.typography.bodySmall, modifier = hint,
                     )
                 }
-                else -> Column(Modifier.padding(start = 48.dp)) {
-                    Text(
-                        "Needs a one-time download of the map engine (about 4 MB), kept separate so the app stays small.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
-                    )
-                    (lib as? VectorLib.State.Failed)?.let { Text("Download failed: ${it.message}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300)) }
-                    TextButton(
-                        onClick = {
-                            scope.launch {
-                                val ok = withContext(Dispatchers.IO) { runCatching { VectorLib.download(context) }.isSuccess }
-                                if (ok) MapStyle.set(context, MapStyle.VECTOR)
-                            }
-                        },
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
-                    ) { Text("Download vector map") }
-                }
+                lib is VectorLib.State.Failed -> Text(
+                    "Download failed: ${(lib as VectorLib.State.Failed).message}. Tap Vector to try again.",
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300), modifier = hint,
+                )
+                else -> Text("One-time download (about 4 MB) when you pick it.", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = hint)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { MapStyle.set(context, MapStyle.OSM) }) {

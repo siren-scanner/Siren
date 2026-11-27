@@ -3,7 +3,7 @@
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
 ## 1.1.9 · Nov 27, 2026
-- First-time setup: a new install walks through permissions (with why each is needed), which alerts to get, optional downloads, map text size and the extras, with Skip on every page. Then an optional two-minute tour with pictures of the real screens. If you updated, a one-time card offers the tour; it is also in Settings > Help, along with Run setup again.
+- First-time setup: a new install walks through permissions (with why each is needed), which alerts to get, optional downloads, map text size and the extras, with Skip on every page. Then an optional two-minute tour with pictures of the real screens. If you updated, a one-time card offers the tour; it is also in Settings > Help, along with Run setup again. Picking Vector in the map style (Map layers, Settings or setup) before it is downloaded now asks to download it, then switches to it.
 
 ## 1.1.8 · Nov 27, 2026
 - Fixes from a code and security review: police gear gathered in one spot (an incident, a precinct) is never mistaken for a business and silenced; with the map dragged shut, the red alert banner shows above the list; "Possible police vehicle" no longer repeats every few seconds; a single radio blip no longer counts as a tire sensor; "Forget my car's tire sensors" works while scanning; the built-in dongle driver comes back by itself after a loose cable, stops cleanly, only serves Siren (other apps can't listen to the dongle) and can't be crashed by another app; the vector map stops using GPS when you leave Siren.

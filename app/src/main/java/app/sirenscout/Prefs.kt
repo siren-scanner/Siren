@@ -82,6 +82,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("routers_alone", false)
         set(v) = sp.edit().putBoolean("routers_alone", v).apply()
 
+    /** First-time setup was finished or skipped. */
+    var setupDone: Boolean
+        get() = sp.getBoolean("setup_done", false)
+        set(v) = sp.edit().putBoolean("setup_done", v).apply()
+
+    /** The one-time "take the tour" card was answered. */
+    var tourOffered: Boolean
+        get() = sp.getBoolean("tour_offered", false)
+        set(v) = sp.edit().putBoolean("tour_offered", v).apply()
+
     /** Upright with the map open: how much of the space below the tabs the map takes (the list gets the rest). */
     var mapSplit: Float
         get() = sp.getFloat("map_split", 0.55f)

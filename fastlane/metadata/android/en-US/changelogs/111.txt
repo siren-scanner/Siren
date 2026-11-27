@@ -1,0 +1,1 @@
+- First-time setup: a new install walks through permissions (with why each is needed), which alerts to get, optional downloads, map text size and the extras, with Skip on every page. Then an optional two-minute tour with pictures of the real screens. If you updated, a one-time card offers the tour; it is also in Settings > Help, along with Run setup again.

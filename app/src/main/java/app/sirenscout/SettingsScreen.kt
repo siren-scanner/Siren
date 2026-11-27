@@ -148,6 +148,8 @@ fun SettingsScreen(onClose: () -> Unit) {
                         SettingsPage.HELP -> {
                             OutlinedButton(onClick = { showManual = true }, modifier = Modifier.fillMaxWidth()) { Text("User manual") }
                             OutlinedButton(onClick = { showNotes = true }, modifier = Modifier.fillMaxWidth()) { Text("What's new") }
+                            OutlinedButton(onClick = { onClose(); Onboarding.stage.value = Onboarding.Stage.TOUR }, modifier = Modifier.fillMaxWidth()) { Text("Take the tour") }
+                            OutlinedButton(onClick = { onClose(); Onboarding.stage.value = Onboarding.Stage.SETUP }, modifier = Modifier.fillMaxWidth()) { Text("Run setup again") }
                             SuggestButtons()
                             Credits()
                             DiagnosticsButtons()

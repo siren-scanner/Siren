@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
         MapText.load(this)
         MapStyle.load(this)
         Marks.load(this)
+        Onboarding.init(this)
         DemoMode.maybeStart(this, intent)
         FlightWatchService.start(this) // picks up flights tracked before Siren was closed
         // On-device AI is only allowed while the app is on screen, so tie it to the resumed state.

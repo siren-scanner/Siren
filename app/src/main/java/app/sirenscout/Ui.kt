@@ -113,6 +113,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
         /** Map + list: the map's share of the space, and the pin picked on the map (list follows). */
         var split by remember { mutableStateOf(Prefs(appContext).mapSplit) }
         var pinned by remember { mutableStateOf<String?>(null) }
+        var offerTour by remember { mutableStateOf(Onboarding.offerTour(appContext)) }
         /** The map on its own page, over everything else. */
         var mapFull by rememberSaveable { mutableStateOf(false) }
         val ctx = LocalContext.current
@@ -477,6 +478,12 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                 ) {
                     item { Header(status, onStart, onStop, onToggleSettings = { showSettings = !showSettings }) }
                     item { AlertBanner(active, status.running) }
+                    if (offerTour) item {
+                        TourOffer(
+                            onTake = { offerTour = false; Prefs(appContext).tourOffered = true; Onboarding.stage.value = Onboarding.Stage.TOUR },
+                            onDismiss = { offerTour = false; Prefs(appContext).tourOffered = true },
+                        )
+                    }
                     item { tabRow() }
                     if (tab == Tab.AIR) {
                         item {
@@ -512,6 +519,17 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                     }
                 }
             }
+        }
+        // First-time setup, then (if wanted) the tour; both drawn over the app.
+        val onboarding by Onboarding.stage.collectAsStateWithLifecycle()
+        when (onboarding) {
+            Onboarding.Stage.SETUP -> SetupWizard { takeTour ->
+                Prefs(appContext).setupDone = true
+                Prefs(appContext).tourOffered = true
+                Onboarding.stage.value = if (takeTour) Onboarding.Stage.TOUR else Onboarding.Stage.NONE
+            }
+            Onboarding.Stage.TOUR -> TourScreen { Onboarding.stage.value = Onboarding.Stage.NONE }
+            Onboarding.Stage.NONE -> {}
         }
     } }
 }

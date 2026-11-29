@@ -46,6 +46,7 @@ object AlertSound {
         Kind.OTHER -> listOf(800.0 to 220)
     }
 
+    /** The per-tone switches used before 1.1.10; only read once, to carry them over. */
     fun enabled(prefs: Prefs, kind: Kind) = when (kind) {
         Kind.POLICE -> prefs.soundPolice
         Kind.RADIO -> prefs.soundRadio
@@ -56,10 +57,9 @@ object AlertSound {
         Kind.OTHER -> prefs.soundOther
     }
 
-    /** Plays [kind] if the user has it turned on (or [force], for the Test buttons). */
+    /** Plays [kind]; whether an alert sounds at all is up to its switch (AlertNotify.alert). [force]: Test buttons. */
     fun play(context: Context, kind: Kind, force: Boolean = false) {
         val prefs = Prefs(context)
-        if (!force && !enabled(prefs, kind)) return
         val now = System.currentTimeMillis()
         synchronized(lastPlayed) {
             if (!force && now - (lastPlayed[kind] ?: 0L) < MIN_GAP_MS) return

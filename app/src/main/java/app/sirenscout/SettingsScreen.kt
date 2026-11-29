@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -184,9 +185,9 @@ private fun AlertSettings() {
     var trackerAlerts by remember { mutableStateOf(prefs.trackerAlerts) }
     var trackerMinutes by remember { mutableFloatStateOf(prefs.trackerMinutes.toFloat()) }
 
-    AlertSoundSettings()
-    HorizontalDivider()
     AlertNotifySettings()
+    HorizontalDivider()
+    AlertSoundSettings()
     HorizontalDivider()
 
     Text("Signal strength", style = MaterialTheme.typography.titleSmall)
@@ -427,30 +428,11 @@ private fun AiSettings() {
 private fun AlertSoundSettings() {
     val context = LocalContext.current
     val prefs = Prefs(context)
-    Text("Sounds", style = MaterialTheme.typography.titleSmall)
+    Text("How sounds play", style = MaterialTheme.typography.titleSmall)
     Text(
         "Siren's own sounds, played from the phone's speaker. Music in the car is lowered briefly so you can hear them.",
         style = MaterialTheme.typography.bodySmall, color = Color.Gray,
     )
-    AlertSound.Kind.entries.forEach { kind ->
-        var on by remember { mutableStateOf(AlertSound.enabled(prefs, kind)) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(kind.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { AlertSound.play(context, kind, force = true) }) { Text("Test") }
-            Switch(checked = on, onCheckedChange = {
-                on = it
-                when (kind) {
-                    AlertSound.Kind.POLICE -> prefs.soundPolice = it
-                    AlertSound.Kind.RADIO -> prefs.soundRadio = it
-                    AlertSound.Kind.TRACKER -> prefs.soundTracker = it
-                    AlertSound.Kind.CAMERA -> prefs.soundCamera = it
-                    AlertSound.Kind.SPEED_CAMERA -> prefs.soundSpeedCamera = it
-                    AlertSound.Kind.AIR -> prefs.soundAir = it
-                    AlertSound.Kind.OTHER -> prefs.soundOther = it
-                }
-            })
-        }
-    }
     var throughCar by remember { mutableStateOf(prefs.soundThroughCar) }
     SettingRow(
         "Play through the car when connected",
@@ -652,21 +634,28 @@ private fun AutoOffWarning() {
     }
 }
 
-/** Per-alert notification switches. */
+/** One row per kind of alert, with its Sound and Notify switches side by side. */
 @Composable
 private fun AlertNotifySettings() {
     val context = LocalContext.current
-    Text("Notifications", style = MaterialTheme.typography.titleSmall)
+    Text("Alerts", style = MaterialTheme.typography.titleSmall)
     Text(
-        "Turn off notifications for alerts you don't need - they still show in Siren's lists, on the car display and " +
-            "with their sound (if on).",
+        "With both off, an alert makes no sound and no notification - it still shows in Siren's lists and on the map.",
         style = MaterialTheme.typography.bodySmall, color = Color.Gray,
     )
     AlertNotify.Kind.entries.forEach { kind ->
-        var on by remember { mutableStateOf(AlertNotify.enabled(context, kind)) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(kind.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Switch(checked = on, onCheckedChange = { on = it; AlertNotify.setEnabled(context, kind, it) })
+        var sound by remember { mutableStateOf(AlertNotify.soundOn(context, kind)) }
+        var notify by remember { mutableStateOf(AlertNotify.enabled(context, kind)) }
+        Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+            Text(kind.label, style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { AlertSound.play(context, kind.tone, force = true) }) { Text("Test") }
+                Spacer(Modifier.weight(1f))
+                Text("Sound", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Switch(checked = sound, onCheckedChange = { sound = it; AlertNotify.setSound(context, kind, it) }, modifier = Modifier.padding(start = 6.dp, end = 14.dp))
+                Text("Notify", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Switch(checked = notify, onCheckedChange = { notify = it; AlertNotify.setEnabled(context, kind, it) }, modifier = Modifier.padding(start = 6.dp))
+            }
         }
     }
 }

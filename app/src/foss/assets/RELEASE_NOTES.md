@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.10 · Nov 29, 2026
+- Alerts: every kind of alert now has its own Sound and Notify switch, side by side in Settings > Alerts; with both off it makes no sound and no notification (it still shows in the lists). Flock and other plate readers are one kind, whether Siren hears one nearby or it is on the map ahead - before, a Flock battery heard nearby followed different switches than plate readers on the map. Your old settings carry over, and if any switch that covered Flock was off, Flock starts off.
+
 ## 1.1.9 · Nov 27, 2026
 - First-time setup: a new install walks through permissions (with why each is needed), which alerts to get, optional downloads, map text size and the extras, with Skip on every page. Then an optional two-minute tour with pictures of the real screens. If you updated, a one-time card offers the tour; it is also in Settings > Help, along with Run setup again. Picking Vector in the map style (Map layers, Settings or setup) before it is downloaded now asks to download it, then switches to it.
 

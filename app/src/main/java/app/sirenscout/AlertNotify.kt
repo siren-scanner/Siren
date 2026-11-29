@@ -5,27 +5,26 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Which alerts post a notification. Sounds have their own switches (AlertSound); an alert that
- * doesn't notify still shows in Siren's lists.
+ * Every alert goes through [alert]: each kind of alert has its own Sound and Notify switch, and
+ * with both off it makes no sound and no notification (it still shows in Siren's lists).
  */
 object AlertNotify {
-    enum class Kind(val label: String) {
-        POLICE("Police equipment nearby"),
-        FOLLOWING("Police equipment traveling with you"),
-        TRACKER("Unknown tracker traveling with you"),
-        RADIO("Public-safety radio transmitting"),
-        SURVEILLANCE("Flock, Raven and other surveillance sensors nearby"),
-        FAKE_WIFI("Possible fake Wi-Fi (evil twin)"),
-        PRIVACY("Camera glasses and card skimmers"),
-        POLICE_CAR("Possible police vehicle"),
-        PLACE_WATCH("New devices where you're watching"),
-        PLATE_READER("Mapped plate reader ahead"),
-        SPEED_CAMERA("Speed or red-light camera ahead"),
-        HOTSPOT("Traffic-stop hotspot ahead"),
-        CRASH_HOTSPOT("Crash hotspot ahead"),
-        AIR("Drones and police aircraft"),
-        FLIGHTS("Tracked flight updates"),
-        OTHER("Fleet gear and fire / EMS"),
+    enum class Kind(val label: String, val tone: AlertSound.Kind) {
+        POLICE("Police equipment nearby", AlertSound.Kind.POLICE),
+        FOLLOWING("Police equipment traveling with you", AlertSound.Kind.POLICE),
+        TRACKER("Unknown tracker traveling with you", AlertSound.Kind.TRACKER),
+        RADIO("Public-safety radio transmitting", AlertSound.Kind.RADIO),
+        SURVEILLANCE("Flock, plate readers and other surveillance (heard nearby or mapped ahead)", AlertSound.Kind.CAMERA),
+        FAKE_WIFI("Possible fake Wi-Fi (evil twin)", AlertSound.Kind.OTHER),
+        PRIVACY("Camera glasses and card skimmers", AlertSound.Kind.OTHER),
+        POLICE_CAR("Possible police vehicle", AlertSound.Kind.POLICE),
+        PLACE_WATCH("New devices where you're watching", AlertSound.Kind.OTHER),
+        SPEED_CAMERA("Speed or red-light camera ahead", AlertSound.Kind.SPEED_CAMERA),
+        HOTSPOT("Traffic-stop hotspot ahead", AlertSound.Kind.SPEED_CAMERA),
+        CRASH_HOTSPOT("Crash hotspot ahead", AlertSound.Kind.SPEED_CAMERA),
+        AIR("Drones and police aircraft", AlertSound.Kind.AIR),
+        FLIGHTS("Tracked flight updates", AlertSound.Kind.AIR),
+        OTHER("Fleet gear and fire / EMS", AlertSound.Kind.OTHER),
     }
 
     fun forCategory(category: Category) = when (category) {
@@ -37,15 +36,49 @@ object AlertNotify {
         Category.FIRE_EMS, Category.FLEET -> Kind.OTHER
     }
 
-    fun enabled(context: Context, kind: Kind) =
-        context.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE).getBoolean("notify_${kind.name.lowercase()}", true)
+    /** A mapped camera ahead: plate readers (Flock and others) share the surveillance switches. */
+    fun forCamera(kind: CameraKind) = if (kind == CameraKind.PLATE_READER) Kind.SURVEILLANCE else Kind.SPEED_CAMERA
 
-    fun setEnabled(context: Context, kind: Kind, on: Boolean) =
-        context.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE).edit().putBoolean("notify_${kind.name.lowercase()}", on).apply()
+    private fun sp(context: Context) = context.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE)
+    private fun notifyKey(kind: Kind) = "notify_${kind.name.lowercase()}"
+    private fun soundKey(kind: Kind) = "alert_sound_${kind.name.lowercase()}"
 
-    /** Posts [builder] as notification [id] if [kind] notifies. */
-    fun post(context: Context, kind: Kind, id: Int, builder: NotificationCompat.Builder) {
-        if (!enabled(context, kind)) return
-        runCatching { NotificationManagerCompat.from(context).notify(id, builder.build()) }
+    fun enabled(context: Context, kind: Kind): Boolean { migrate(context); return sp(context).getBoolean(notifyKey(kind), true) }
+    fun setEnabled(context: Context, kind: Kind, on: Boolean) { migrate(context); sp(context).edit().putBoolean(notifyKey(kind), on).apply() }
+    fun soundOn(context: Context, kind: Kind): Boolean { migrate(context); return sp(context).getBoolean(soundKey(kind), true) }
+    fun setSound(context: Context, kind: Kind, on: Boolean) { migrate(context); sp(context).edit().putBoolean(soundKey(kind), on).apply() }
+
+    /** Plays [kind]'s sound and posts [builder] as notification [id], each only if switched on. */
+    fun alert(context: Context, kind: Kind, id: Int, builder: NotificationCompat.Builder) {
+        if (soundOn(context, kind)) AlertSound.play(context, kind.tone)
+        if (enabled(context, kind)) runCatching { NotificationManagerCompat.from(context).notify(id, builder.build()) }
+    }
+
+    /**
+     * Before 1.1.10 sounds were switched per tone (shared by several alerts) and mapped plate
+     * readers had their own notification switch. Each alert now has both; values come from the old
+     * switches, and the surveillance ones stay off if any old switch that covered Flock was off.
+     */
+    internal fun migratedValues(old: (String, Boolean) -> Boolean, oldSound: (AlertSound.Kind) -> Boolean): Map<String, Boolean> {
+        val out = HashMap<String, Boolean>()
+        out[notifyKey(Kind.SURVEILLANCE)] = old("notify_surveillance", true) && old("notify_plate_reader", true)
+        for (k in Kind.entries) out[soundKey(k)] = oldSound(k.tone)
+        out[soundKey(Kind.SURVEILLANCE)] = oldSound(AlertSound.Kind.CAMERA) && oldSound(AlertSound.Kind.OTHER)
+        return out
+    }
+
+    private const val MIGRATED = "alerts_v2"
+    @Volatile private var migrated = false
+
+    @Synchronized
+    private fun migrate(context: Context) {
+        if (migrated) return
+        val sp = sp(context)
+        if (!sp.getBoolean(MIGRATED, false)) {
+            val prefs = Prefs(context)
+            val values = migratedValues({ k, d -> sp.getBoolean(k, d) }) { AlertSound.enabled(prefs, it) }
+            sp.edit().apply { values.forEach { (k, v) -> putBoolean(k, v) } }.putBoolean(MIGRATED, true).apply()
+        }
+        migrated = true
     }
 }

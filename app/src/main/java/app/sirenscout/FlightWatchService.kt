@@ -100,7 +100,6 @@ class FlightWatchService : Service() {
     }
 
     private fun post(u: Flights.Update, flightId: String) {
-        AlertSound.play(this, AlertSound.Kind.AIR)
         val n = NotificationCompat.Builder(this, CH_UPDATES)
             .setSmallIcon(R.drawable.ic_stat_siren)
             .setContentTitle(u.title)
@@ -110,7 +109,7 @@ class FlightWatchService : Service() {
             .setContentIntent(DeepLink.intent(this, DeepLink.Flight(flightId)))
             .setGroup("siren-" + DeepLink.Flight(flightId).encode() + u.key)
             .setAutoCancel(true)
-        AlertNotify.post(this, AlertNotify.Kind.FLIGHTS, UPDATE_ID_BASE + Math.floorMod(u.title.hashCode(), 1000), n)
+        AlertNotify.alert(this, AlertNotify.Kind.FLIGHTS, UPDATE_ID_BASE + Math.floorMod(u.title.hashCode(), 1000), n)
     }
 
     private fun ongoing(text: String): Notification = NotificationCompat.Builder(this, CH_WATCH)

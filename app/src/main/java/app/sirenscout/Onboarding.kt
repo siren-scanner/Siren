@@ -179,11 +179,11 @@ private fun PermissionRow(title: String, why: String, granted: Boolean, ask: () 
 @Composable
 private fun AlertsPage() {
     val context = LocalContext.current
-    Text("Which alerts should notify you? (They're always listed in the app either way.)", color = Color.Gray)
+    Text("Which alerts should notify you and make a sound? (They're always listed in the app either way.)", color = Color.Gray)
     val groups = listOf(
         "Police equipment nearby, following you, police vehicles and radios" to listOf(AlertNotify.Kind.POLICE, AlertNotify.Kind.FOLLOWING, AlertNotify.Kind.POLICE_CAR, AlertNotify.Kind.RADIO),
         "A tracker (AirTag, Tile...) traveling with you" to listOf(AlertNotify.Kind.TRACKER),
-        "Plate readers, Flock and surveillance sensors" to listOf(AlertNotify.Kind.SURVEILLANCE, AlertNotify.Kind.PLATE_READER),
+        "Plate readers, Flock and surveillance sensors" to listOf(AlertNotify.Kind.SURVEILLANCE),
         "Speed and red-light cameras ahead" to listOf(AlertNotify.Kind.SPEED_CAMERA),
         "Fake Wi-Fi networks" to listOf(AlertNotify.Kind.FAKE_WIFI),
         "Camera glasses and card skimmers" to listOf(AlertNotify.Kind.PRIVACY),
@@ -194,7 +194,7 @@ private fun AlertsPage() {
         var on by remember { mutableStateOf(kinds.all { AlertNotify.enabled(context, it) }) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, modifier = Modifier.weight(1f))
-            Switch(checked = on, onCheckedChange = { v -> on = v; kinds.forEach { AlertNotify.setEnabled(context, it, v) } })
+            Switch(checked = on, onCheckedChange = { v -> on = v; kinds.forEach { AlertNotify.setEnabled(context, it, v); AlertNotify.setSound(context, it, v) } })
         }
     }
 }

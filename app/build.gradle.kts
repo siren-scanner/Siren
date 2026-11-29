@@ -26,8 +26,8 @@ android {
         externalNativeBuild { ndkBuild { arguments += listOf("-j8") } }
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") + (if (emulatorBuild) listOf("x86_64") else emptyList()) }
         targetSdk = 35
-        versionCode = 111
-        versionName = "1.1.9"
+        versionCode = 112
+        versionName = "1.1.10"
     }
 
     // Private settings for the maintainer's own builds, kept out of the shared code: the self-update

@@ -185,7 +185,7 @@ class ScanService : Service() {
                     notifyFollowing(
                         d, "New device where you're watching", newHere.joinToString(", ") { it.title },
                         "$total new since Siren learned this place: " + newHere.joinToString(", ") { it.title },
-                        sound = AlertSound.Kind.OTHER, kind = AlertNotify.Kind.PLACE_WATCH,
+                        kind = AlertNotify.Kind.PLACE_WATCH,
                     )
                 }
             }
@@ -697,7 +697,6 @@ class ScanService : Service() {
                 "vehicle. Tap a tracker in Siren's list for a live signal meter to find it. " +
                 "If it's yours, tap \u201cIt's mine\u201d to mute this kind of tracker for 24 hours.",
             action = muteAction(sigId, d, what),
-            sound = AlertSound.Kind.TRACKER,
             kind = AlertNotify.Kind.TRACKER,
         )
     }
@@ -721,10 +720,8 @@ class ScanService : Service() {
         text: String,
         details: String,
         action: NotificationCompat.Action? = null,
-        sound: AlertSound.Kind = AlertSound.Kind.POLICE,
         kind: AlertNotify.Kind = AlertNotify.Kind.FOLLOWING,
     ) {
-        AlertSound.play(this, sound)
         CarDisplay.publishAlert(title, text)
         val n = NotificationCompat.Builder(this, CH_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_siren)
@@ -737,7 +734,7 @@ class ScanService : Service() {
             .setGroup("siren-" + DeepLink.Device(d.key).encode())
             .setAutoCancel(true)
             .apply { action?.let(::addAction) }
-        AlertNotify.post(this, kind, followNotificationId(d), n)
+        AlertNotify.alert(this, kind, followNotificationId(d), n)
     }
 
     // --- History ---
@@ -808,7 +805,6 @@ class ScanService : Service() {
         val title = (if (spot.isCrashes) "Crash hotspot ahead · " else "Traffic-stop hotspot ahead · ") + formatShortDistance(distance)
         val text = "${spot.count} ${spot.what} here ${spot.period}" + (spot.peak?.let { ", most around $it" } ?: "")
         CarDisplay.publishAlert(title, text)
-        AlertSound.play(this, AlertSound.Kind.SPEED_CAMERA)
         val n = NotificationCompat.Builder(this, CH_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_siren)
             .setContentTitle(title)
@@ -822,7 +818,7 @@ class ScanService : Service() {
             .setGroup("siren-hotspot-" + spot.id)
             .setAutoCancel(true)
             .setTimeoutAfter(60_000)
-        AlertNotify.post(this, if (spot.isCrashes) AlertNotify.Kind.CRASH_HOTSPOT else AlertNotify.Kind.HOTSPOT, HOTSPOT_ID_BASE + Math.floorMod(spot.id.hashCode(), 1000), n)
+        AlertNotify.alert(this, if (spot.isCrashes) AlertNotify.Kind.CRASH_HOTSPOT else AlertNotify.Kind.HOTSPOT, HOTSPOT_ID_BASE + Math.floorMod(spot.id.hashCode(), 1000), n)
     }
 
     // --- Known plate readers, speed and red-light cameras (OpenStreetMap) ---
@@ -854,7 +850,6 @@ class ScanService : Service() {
             if (now - (cameraAlertedAt[cam.id] ?: 0L) < CAMERA_REALERT_MS) continue
             cameraAlertedAt[cam.id] = now
             CarDisplay.publishAlert("${cam.label} ahead · ${formatShortDistance(distance)}", facingText(cam, heading))
-            AlertSound.play(this, if (cam.kind == CameraKind.PLATE_READER) AlertSound.Kind.CAMERA else AlertSound.Kind.SPEED_CAMERA)
             val n = NotificationCompat.Builder(this, CH_ALERTS)
                 .setSmallIcon(R.drawable.ic_stat_siren)
                 .setContentTitle("${cam.label} ahead · ${formatShortDistance(distance)}")
@@ -872,8 +867,8 @@ class ScanService : Service() {
             .setGroup("siren-" + DeepLink.Place(cam.lat, cam.lon, cam.label).encode())
                 .setAutoCancel(true)
                 .setTimeoutAfter(60_000)
-            AlertNotify.post(
-                this, if (cam.kind == CameraKind.PLATE_READER) AlertNotify.Kind.PLATE_READER else AlertNotify.Kind.SPEED_CAMERA,
+            AlertNotify.alert(
+                this, AlertNotify.forCamera(cam.kind),
                 CAMERA_ID_BASE + Math.floorMod(cam.id, 1000L).toInt(), n,
             )
         }
@@ -934,7 +929,6 @@ class ScanService : Service() {
         }
         val text = listOfNotNull(away, c.altitudeText, c.headingDeg?.let { "heading ${compass(it.toFloat())}" }).joinToString(" · ")
             .ifEmpty { c.detail }
-        AlertSound.play(this, AlertSound.Kind.AIR)
         CarDisplay.publishAlert(title, text)
         val n = NotificationCompat.Builder(this, CH_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_siren)
@@ -947,7 +941,7 @@ class ScanService : Service() {
             .setGroup("siren-" + DeepLink.Air(c.key, c.title).encode())
             .setAutoCancel(true)
             .setTimeoutAfter(10 * 60_000L)
-        AlertNotify.post(this, AlertNotify.Kind.AIR, AIR_ID_BASE + Math.floorMod(c.key.hashCode(), 1000), n)
+        AlertNotify.alert(this, AlertNotify.Kind.AIR, AIR_ID_BASE + Math.floorMod(c.key.hashCode(), 1000), n)
     }
 
     /**
@@ -983,15 +977,6 @@ class ScanService : Service() {
     private fun alert(d: Detection) {
         val sig = d.signature ?: return
         CarDisplay.publishAlert("${sig.category.label}: ${sig.label}", d.name ?: d.id)
-        AlertSound.play(
-            this,
-            when (sig.category) {
-                Category.POLICE -> AlertSound.Kind.POLICE
-                Category.RADIO -> AlertSound.Kind.RADIO
-                Category.TRACKER -> AlertSound.Kind.TRACKER
-                else -> AlertSound.Kind.OTHER
-            },
-        )
         val text = if (d.source == Source.RF) "${d.id} · ${d.name}"
         else "${d.source.label} · ${d.rssi} dBm · ${away(distanceText(d))}" + (d.name?.let { " · $it" } ?: "")
         val n = NotificationCompat.Builder(this, CH_ALERTS)
@@ -1003,7 +988,7 @@ class ScanService : Service() {
             .setContentIntent(DeepLink.intent(this, DeepLink.Device(d.key)))
             .setGroup("siren-" + DeepLink.Device(d.key).encode())
             .setAutoCancel(true)
-        AlertNotify.post(
+        AlertNotify.alert(
             this, if (sig.id == EvilTwin.SIGNATURE.id) AlertNotify.Kind.FAKE_WIFI else AlertNotify.forCategory(sig.category), ALERT_ID, n,
         )
     }

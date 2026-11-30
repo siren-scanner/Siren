@@ -63,7 +63,10 @@ object EvilTwin {
         for ((ssid, group) in aps.filter { it.ssid != null }.groupBy { it.ssid!! }) {
             // 1. Open copies of a password-protected network.
             val connectedHere = connected?.first == ssid
-            if (group.any { it.secure } && (connectedHere || !DEFAULT_NAME.matches(ssid.trim()))) {
+            // Every copy on a made-up address: phones sharing a default hotspot name (one open, one
+            // locked), not a real router being copied - private addresses name no maker.
+            val onlyPhones = group.all { randomized(it.bssid) }
+            if (group.any { it.secure } && !onlyPhones && (connectedHere || !DEFAULT_NAME.matches(ssid.trim()))) {
                 group.filter { !it.secure }.forEach {
                     out.putIfAbsent(it.bssid, "Open (no password) copy of “$ssid”, which is otherwise password-protected")
                 }

@@ -127,6 +127,35 @@ object Signatures {
         // Flock and Raven identifiers come from community research (the flock-you projects),
         // not from the vendors. Their chip makers' MAC prefixes are deliberately left out:
         // Liteon and Silicon Labs radios are in countless unrelated devices.
+        // From RF Sentinel's 2.47-2.49 additions (via Fieldwatch's catalogs).
+        Signature(
+            id = "invoxia",
+            label = "Invoxia GPS tracker",
+            category = Category.TRACKER,
+            confidence = Confidence.MEDIUM,
+            sources = setOf(Source.BLE),
+            names = names("^LWT100_"),
+            note = "A cellular GPS tracker (Invoxia) that reports its position over the mobile network, not through people's phones.",
+        ),
+        Signature(
+            id = "ptt-button",
+            label = "Push-to-talk button for a phone radio app",
+            category = Category.POLICE,
+            confidence = Confidence.LOW,
+            sources = setOf(Source.BLE),
+            serviceUuids = setOf("2320ae58-8394-4652-95f7-0a872ac0958f"), // Coda / Blu-PTT
+            names = names("^ASB[0-9A-F]{6}$", "^PTT-(Z|AZ|Z01)\\b"),       // AINA; PTT-Z buttons
+            note = "Bluetooth talk buttons for apps like ESChat, used by police and EMS but also guards, schools and transport crews.",
+        ),
+        Signature(
+            id = "expresslrs",
+            label = "FPV drone radio (ExpressLRS setup network)",
+            category = Category.SURVEILLANCE,
+            confidence = Confidence.LOW,
+            sources = setOf(Source.WIFI),
+            names = names("^ExpressLRS"),
+            note = "The Wi-Fi network an FPV drone's radio link opens while being set up. Usually hobby drones.",
+        ),
         Signature(
             id = "flock",
             label = "Flock Safety camera / battery pack",

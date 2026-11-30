@@ -50,8 +50,13 @@ object AlertNotify {
 
     /** Plays [kind]'s sound and posts [builder] as notification [id], each only if switched on. */
     fun alert(context: Context, kind: Kind, id: Int, builder: NotificationCompat.Builder) {
-        if (soundOn(context, kind)) AlertSound.play(context, kind.tone)
-        if (enabled(context, kind)) runCatching { NotificationManagerCompat.from(context).notify(id, builder.build()) }
+        val sound = soundOn(context, kind)
+        if (sound) AlertSound.play(context, kind.tone)
+        val n = builder.build()
+        if (sound && Prefs(context).speakAlerts) {
+            n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.let { Speaker.say(context, Speaker.spoken(it.toString())) }
+        }
+        if (enabled(context, kind)) runCatching { NotificationManagerCompat.from(context).notify(id, n) }
     }
 
     /**

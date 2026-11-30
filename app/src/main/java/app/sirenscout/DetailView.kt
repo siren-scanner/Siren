@@ -106,7 +106,22 @@ fun DetailDialog(
     val canMeter = live != null && running && d.source != Source.RF
 
     var beep by rememberSaveable { mutableStateOf(false) }
-    BeepWhileFinding(enabled = beep && canMeter && smoothed != null, rssi = smoothed)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var feedback by remember { mutableStateOf(Prefs(context).finderFeedback) }
+    // This hunt: strongest reading so far, "warmer" moments and "you passed it".
+    val hunt = remember(d.key) { FinderHunt() }
+    var warmerAt by remember(d.key) { mutableStateOf(0L) }
+    LaunchedEffect(samples) {
+        var warmer = false
+        for (s in samples) if (hunt.add(s)) warmer = true
+        if (warmer) {
+            warmerAt = System.currentTimeMillis()
+            if (beep && canMeter) FinderFeedback.warmer(context, feedback)
+        }
+    }
+    val passedMs = hunt.passedFor(now)
+    // Beeps follow the newest reading (not a 4-second average) and stop when it isn't being heard.
+    BeepWhileFinding(enabled = beep && canMeter, rssi = hunt.fresh(now), feedback = feedback)
 
     FullScreenPage(onDismiss = onClose) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -145,7 +160,10 @@ fun DetailDialog(
                                         Spacer(Modifier.weight(1f))
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text(liveDistance(d, shown), style = MaterialTheme.typography.titleMedium)
-                                            trend?.let { Text(it, color = if (it.startsWith("Getting stronger")) Color(0xFF66BB6A) else Color(0xFFFFB300)) }
+                                            when {
+                                                now - warmerAt < 3_000 -> Text("Warmer! Strongest yet", color = Color(0xFF66BB6A), fontWeight = FontWeight.Bold)
+                                                else -> trend?.let { Text(it, color = if (it.startsWith("Getting stronger")) Color(0xFF66BB6A) else Color(0xFFFFB300)) }
+                                            }
                                         }
                                     }
                                     LinearProgressIndicator(
@@ -158,6 +176,12 @@ fun DetailDialog(
                                         else "Live · closer to 0 means closer to you",
                                         style = MaterialTheme.typography.bodySmall, color = Color.Gray,
                                     )
+                                    passedMs?.let { ms ->
+                                        Text(
+                                            "You may have passed it: it was strongest ${ms / 1000} s ago (${hunt.best} dBm). Go back the way you came, slowly.",
+                                            color = Color(0xFFFFB300), style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
                                     SignalGraph(samples, now, sig?.category.color())
                                 }
                             }
@@ -165,9 +189,18 @@ fun DetailDialog(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("Beep as I get closer")
-                                        Text("Like a Geiger counter - faster beeps mean closer.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                        Text("Like a Geiger counter - faster means closer, a chirp when it's the strongest yet.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                                     }
                                     Switch(checked = beep, onCheckedChange = { beep = it })
+                                }
+                                if (beep) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("Beeps", "Vibrate", "Both").forEachIndexed { i, label ->
+                                        androidx.compose.material3.FilterChip(
+                                            selected = feedback == i,
+                                            onClick = { feedback = i; Prefs(context).finderFeedback = i },
+                                            label = { Text(label) },
+                                        )
+                                    }
                                 }
                                 var sweeping by remember { mutableStateOf(false) }
                                 OutlinedButton(onClick = { sweeping = true }) { Text("Find its direction (chest sweep)…") }
@@ -295,21 +328,29 @@ private fun SignalGraph(samples: List<Detections.Sample>, now: Long, color: Colo
     Text("Last 2 minutes", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
 }
 
-/** Short beeps, faster the stronger the signal: about every 1.5 s when far, 8 a second when very close. */
+/**
+ * Short beeps and/or taps, faster the stronger the newest reading: about every 1.5 s when far,
+ * 8 a second when very close; silent while the device isn't being heard.
+ */
 @Composable
-private fun BeepWhileFinding(enabled: Boolean, rssi: Int?) {
+private fun BeepWhileFinding(enabled: Boolean, rssi: Int?, feedback: Int) {
     val latest by rememberUpdatedState(rssi)
+    val mode by rememberUpdatedState(feedback)
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect
-        val tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 80) }.getOrNull() ?: return@LaunchedEffect
+        val tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 80) }.getOrNull()
         try {
             while (true) {
-                val level = (((latest ?: -100) - METER_MIN_DBM) / (METER_MAX_DBM - METER_MIN_DBM)).coerceIn(0f, 1f)
-                tone.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
+                val r = latest
+                if (r == null) { delay(250); continue }
+                val level = ((r - METER_MIN_DBM) / (METER_MAX_DBM - METER_MIN_DBM)).coerceIn(0f, 1f)
+                if (mode != FinderFeedback.VIBRATE) tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
+                if (mode != FinderFeedback.BEEPS) FinderFeedback.tap(context, level)
                 delay((1500 - level * 1380).toLong())
             }
         } finally {
-            tone.release()
+            tone?.release()
         }
     }
 }

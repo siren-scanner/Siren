@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.location.LocationManagerCompat
@@ -281,7 +282,11 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Safe export is for sharing: device addresses keep only the maker part, device and network names are left out, and locations are rounded to about 1 km.")
-                        Text("Full export keeps everything - for your own records.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        Text(
+                            "Asking an AI chatbot about your history (\u201cwhat kept showing up near me this week?\u201d)? Use Safe: online chatbots keep what you upload, and a Full export shows everywhere you've been.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text("Full export keeps everything - for your own records, or an AI model running on your own computer.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     }
                 },
                 confirmButton = {
@@ -691,9 +696,19 @@ private fun DetectionRow(d: Detection, now: Long, onClick: () -> Unit, onLongCli
                     }
                 }
                 d.guessLine?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFF90A4AE)) }
+                // Flagged devices get their distance coloured: green far … red very close.
+                val closeness = if (sig != null && d.source != Source.RF && now - d.lastSeen < 30_000) closenessArgb(distanceMeters(d)) else null
                 Text(
-                    d.source.label + (WifiBands.band(d.id)?.takeIf { d.source == Source.WIFI }?.let { " $it" } ?: "") +
-                        " · ${d.id}" + if (d.source != Source.RF) " · ${if (d.rssi < 0) "${d.rssi} dBm" else "no signal reading"} · ${distanceText(d)}" else "",
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(
+                            d.source.label + (WifiBands.band(d.id)?.takeIf { d.source == Source.WIFI }?.let { " $it" } ?: "") +
+                                " · ${d.id}" + if (d.source != Source.RF) " · ${if (d.rssi < 0) "${d.rssi} dBm" else "no signal reading"} · " else "",
+                        )
+                        if (d.source != Source.RF) {
+                            if (closeness != null) withStyle(androidx.compose.ui.text.SpanStyle(color = Color(closeness), fontWeight = FontWeight.Bold)) { append(distanceText(d)) }
+                            else append(distanceText(d))
+                        }
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(

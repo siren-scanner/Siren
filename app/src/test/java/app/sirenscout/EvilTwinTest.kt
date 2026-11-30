@@ -58,4 +58,14 @@ class EvilTwinTest {
         assertTrue(Hidden.Rules(devices = mapOf("WIFI|da:11:22:33:44:55" to "")).hides(fake))
         assertTrue(Hidden.Rules(names = setOf("HomeNet")).hides(fake.copy(signature = null)))
     }
+
+    @Test
+    fun `two phone hotspots sharing a default name are not fake Wi-Fi, a phone copying a router still is`() {
+        // Both on made-up (private) addresses: one locked, one open.
+        val phones = listOf(ap("a6:11:22:33:44:55", "Galaxy S24 1A2B", true), ap("de:66:77:88:99:00", "Galaxy S24 1A2B", false))
+        assertEquals(emptyMap<String, String>(), EvilTwin.find(phones, null, ::vendor))
+        // A real router's name copied by an open phone hotspot is still flagged.
+        val copy = listOf(ap("10:00:00:00:00:01", "HomeNet", true), ap("de:66:77:88:99:00", "HomeNet", false))
+        assertEquals(setOf("de:66:77:88:99:00"), EvilTwin.find(copy, null, ::vendor).keys)
+    }
 }

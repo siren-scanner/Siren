@@ -371,6 +371,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("sound_through_car", false)
         set(v) = sp.edit().putBoolean("sound_through_car", v).apply()
     /** Play on the alarm volume, so sounds are heard even with the phone on silent. */
+    /** The finder's feedback: 0 beeps, 1 vibration, 2 both. */
+    var finderFeedback: Int
+        get() = sp.getInt("finder_feedback", 0)
+        set(v) = sp.edit().putInt("finder_feedback", v).apply()
+
+    /** Say alerts out loud through text-to-speech (only those whose Sound switch is on). */
+    var speakAlerts: Boolean
+        get() = sp.getBoolean("speak_alerts", false)
+        set(v) = sp.edit().putBoolean("speak_alerts", v).apply()
+
     var soundWhenSilent: Boolean
         get() = sp.getBoolean("sound_when_silent", false)
         set(v) = sp.edit().putBoolean("sound_when_silent", v).apply()

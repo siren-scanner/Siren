@@ -439,6 +439,12 @@ private fun AlertSoundSettings() {
         "Off: always from the phone's own speaker. On: through the car or headphones, like navigation directions.",
         throughCar,
     ) { throughCar = it; prefs.soundThroughCar = it }
+    var speak by remember { mutableStateOf(prefs.speakAlerts) }
+    SettingRow(
+        "Speak alerts",
+        "Says what was found out loud (\u201cPolice equipment nearby, Axon body camera\u201d), for alerts whose Sound is on. Uses the phone's text-to-speech.",
+        speak,
+    ) { speak = it; prefs.speakAlerts = it }
     var whenSilent by remember { mutableStateOf(prefs.soundWhenSilent) }
     SettingRow(
         "Play even when the phone is on silent",
@@ -649,7 +655,10 @@ private fun AlertNotifySettings() {
         Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
             Text(kind.label, style = MaterialTheme.typography.bodyMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { AlertSound.play(context, kind.tone, force = true) }) { Text("Test") }
+                TextButton(onClick = {
+                    AlertSound.play(context, kind.tone, force = true)
+                    if (Prefs(context).speakAlerts) Speaker.say(context, Speaker.spoken(kind.label))
+                }) { Text("Test") }
                 Spacer(Modifier.weight(1f))
                 Text("Sound", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                 Switch(checked = sound, onCheckedChange = { sound = it; AlertNotify.setSound(context, kind, it) }, modifier = Modifier.padding(start = 6.dp, end = 14.dp))

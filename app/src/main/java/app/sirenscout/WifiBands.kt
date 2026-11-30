@@ -48,6 +48,19 @@ object WifiBands {
  * How far away [d] probably is, as text. For a Wi-Fi network broadcast on several bands, every
  * band gets the same answer: the closest estimate, since walls only ever make a signal weaker.
  */
+/** Rough distance in meters, from the strongest of a router's bands; null without a reading. */
+fun distanceMeters(d: Detection, all: Collection<Detection> = Detections.items.value.values): Double? =
+    WifiBands.siblings(d, all).filter { it.rssi < 0 }.minOfOrNull { estimateMeters(it.rssi, it.source, WifiBands.mhz(it.id)) }
+
+/** Status colour for a flagged device's distance: green far, yellow nearby, orange close, red very close. */
+fun closenessArgb(meters: Double?): Long? = when {
+    meters == null -> null
+    meters < 3 -> 0xFFEF5350
+    meters < 10 -> 0xFFFF9800
+    meters < 30 -> 0xFFFFEB3B
+    else -> 0xFF66BB6A
+}
+
 fun distanceText(d: Detection, all: Collection<Detection> = Detections.items.value.values): String {
     val readings = WifiBands.siblings(d, all).filter { it.rssi < 0 }
     if (readings.isEmpty()) return "distance unknown"

@@ -357,7 +357,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 SnoozeButton()
                 TextButton(onClick = { showMap = false }) { Text("List") }
-                TextButton(onClick = { showMap = false; showSettings = true }) { Text("Settings") }
+                TextButton(onClick = { showMap = false; showSettings = true }) { SettingsLabel() }
                 if (status.running) Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = AlertRed)) { Text("Stop") }
                 else Button(onClick = onStart) { Text("Start") }
             }
@@ -591,7 +591,7 @@ private fun Header(status: ScanStatus, onStart: () -> Unit, onStop: () -> Unit, 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             SnoozeButton()
-            TextButton(onClick = onToggleSettings) { Text("Settings") }
+            TextButton(onClick = onToggleSettings) { SettingsLabel() }
             if (status.running) {
                 Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = AlertRed)) { Text("Stop") }
             } else {
@@ -1450,6 +1450,16 @@ private fun PlaceWatchSection() {
         confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
         dismissButton = { TextButton(onClick = { PlaceWatch.stop(); open = false }) { Text("Stop watching") } },
     )
+}
+
+/** "Settings", with a blue dot while a section has something new. */
+@Composable
+private fun SettingsLabel() {
+    val context = LocalContext.current
+    remember { NewDots.load(context) }
+    val newOnes by NewDots.unseen.collectAsStateWithLifecycle()
+    Text("Settings")
+    if (newOnes.isNotEmpty()) NewDot(Modifier.padding(start = 6.dp))
 }
 
 /** One device in the Watch this place list: tap for its details page. */

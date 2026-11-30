@@ -88,10 +88,17 @@ fun SettingsScreen(onClose: () -> Unit) {
                 ) {
                     when (page) {
                         null -> SettingsPage.entries.filter { it != SettingsPage.AI || AiEngine.AVAILABLE_IN_BUILD }.forEach { p ->
+                            val dotContext = LocalContext.current
+                            remember { NewDots.load(dotContext) }
+                            val newHere by NewDots.unseen.collectAsStateWithLifecycle()
                             Column(
-                                Modifier.fillMaxWidth().clickable { page = p }.padding(vertical = 10.dp),
+                                Modifier.fillMaxWidth().clickable { NewDots.opened(dotContext, p.name); page = p }.padding(vertical = 10.dp),
                             ) {
-                                Text(p.title, style = MaterialTheme.typography.titleMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(p.title, style = MaterialTheme.typography.titleMedium)
+                                    // A blue dot until opened: something new here since the last update.
+                                    if (p.name in newHere) NewDot(Modifier.padding(start = 8.dp))
+                                }
                                 Text(p.summary, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                             }
                             HorizontalDivider()

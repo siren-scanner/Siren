@@ -231,4 +231,17 @@ class RfSentinelIdeasTest {
         assertTrue(AutoTune.fullSpeedBle(autoOptimize = true, charging = true, driving = false, onScreen = false))
         assertTrue(AutoTune.fullSpeedBle(autoOptimize = false, charging = false, driving = false, onScreen = false)) // auto-optimize off: always full
     }
+
+    @Test
+    fun `blue dots - sections changed since the baseline until opened, none on a fresh install`() {
+        val since = mapOf("ALERTS" to 121, "CAR" to 118, "STORAGE" to 123)
+        // Updated from 1.1.9 (111): all three are new.
+        assertEquals(setOf("ALERTS", "CAR", "STORAGE"), NewDots.compute(since, 111) { 0 })
+        // Opened Alerts in 1.1.24 (126): no dot until something newer lands there.
+        assertEquals(setOf("CAR", "STORAGE"), NewDots.compute(since, 111) { if (it == "ALERTS") 126 else 0 })
+        // A fresh install of 1.1.25 (127): nothing is "new".
+        assertEquals(emptySet<String>(), NewDots.compute(since, 127) { 0 })
+        // Coming from 1.1.20 (122): only what changed after it.
+        assertEquals(setOf("STORAGE"), NewDots.compute(since, 122) { 0 })
+    }
 }

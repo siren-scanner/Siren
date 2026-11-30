@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.25 · Nov 30, 2026
+- New-feature dots: after an update, a blue dot shows next to each settings section that got something new (and on the Settings button) until you open it - like a car's settings after an update.
+
 ## 1.1.24 · Nov 30, 2026
 - Faster detection: Bluetooth now listens at full speed whenever you're driving or Siren is on screen, not only when charging - a patrol car passing at speed is in range for seconds. New: Keep the screen on while charging (Settings > Scanning), so Siren hears everything with the phone on a car charger (some police cameras can't be heard with the screen off). Also: Watch this place's gone devices open their details too.
 

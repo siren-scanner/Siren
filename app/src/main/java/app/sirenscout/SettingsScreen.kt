@@ -82,8 +82,12 @@ fun SettingsScreen(onClose: () -> Unit) {
                     TextButton(onClick = onClose) { Text("Done") }
                 }
                 HorizontalDivider()
+                // The menu keeps its own place; each section opens at the top. (One shared scroll
+                // position left the menu scrolled down after backing out of a long section.)
+                val menuScroll = rememberScrollState()
+                val pageScroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
                 Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp),
+                    Modifier.verticalScroll(if (page == null) menuScroll else pageScroll).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     when (page) {

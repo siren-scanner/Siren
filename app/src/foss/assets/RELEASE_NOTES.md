@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.26 · Nov 30, 2026
+- Settings remembers where you were in its menu: backing out of a long section (like Alerts, scrolled to the bottom) returns you to the same spot, and each section opens at the top.
+
 ## 1.1.25 · Nov 30, 2026
 - New-feature dots: after an update, a blue dot shows next to each settings section that got something new (and on the Settings button) until you open it - like a car's settings after an update.
 

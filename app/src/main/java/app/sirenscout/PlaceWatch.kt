@@ -33,8 +33,14 @@ object PlaceWatch {
     private val _state = MutableStateFlow<State?>(null)
     val state: StateFlow<State?> = _state.asStateFlow()
 
-    fun start(now: Long = System.currentTimeMillis()) { _state.value = State(now) }
-    fun stop() { _state.value = null }
+    /** The latest copy of each device seen while watching, so a gone one can still open its details. */
+    private val snapshots = HashMap<String, Detection>()
+
+    fun start(now: Long = System.currentTimeMillis()) { synchronized(this) { snapshots.clear() }; _state.value = State(now) }
+    fun stop() { _state.value = null; synchronized(this) { snapshots.clear() } }
+
+    @Synchronized
+    fun snapshot(key: String): Detection? = snapshots[key]
 
     /** Identifies a device across Bluetooth address changes. */
     fun fingerprint(d: Detection): String = when {
@@ -54,6 +60,7 @@ object PlaceWatch {
         for (d in detections) {
             if (d.source == Source.RF || d.lastSeen < s.startedAt) continue
             val fp = fingerprint(d)
+            snapshots[d.key] = d
             val seen = Seen(fp, d.title, d.source, d.firstSeen.coerceAtLeast(s.startedAt), d.lastSeen, d.key)
             val known = baseline[fp]
             when {

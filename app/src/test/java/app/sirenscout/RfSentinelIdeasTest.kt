@@ -222,4 +222,13 @@ class RfSentinelIdeasTest {
         assertEquals(listOf(plate), MapFilter.cameras(all, setOf(MapFilter.Item.SPEED)))
         assertEquals(emptyList<Camera>(), MapFilter.cameras(all, setOf(MapFilter.Item.PLATE, MapFilter.Item.SPEED)))
     }
+
+    @Test
+    fun `bluetooth scans at full speed when charging, driving or on screen`() {
+        assertFalse(AutoTune.fullSpeedBle(autoOptimize = true, charging = false, driving = false, onScreen = false)) // walking, pocket
+        assertTrue(AutoTune.fullSpeedBle(autoOptimize = true, charging = false, driving = true, onScreen = false))
+        assertTrue(AutoTune.fullSpeedBle(autoOptimize = true, charging = false, driving = false, onScreen = true))
+        assertTrue(AutoTune.fullSpeedBle(autoOptimize = true, charging = true, driving = false, onScreen = false))
+        assertTrue(AutoTune.fullSpeedBle(autoOptimize = false, charging = false, driving = false, onScreen = false)) // auto-optimize off: always full
+    }
 }

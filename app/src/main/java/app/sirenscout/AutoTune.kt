@@ -34,9 +34,20 @@ object AutoTune {
 
     fun fastWifi(prefs: Prefs) = prefs.autoOptimize || prefs.fastWifi
 
-    fun bleScanMode(context: Context, prefs: Prefs) =
-        if (prefs.autoOptimize && !isCharging(context)) ScanSettings.SCAN_MODE_BALANCED
-        else ScanSettings.SCAN_MODE_LOW_LATENCY
+    /**
+     * Full speed (listening all the time) when charging, driving or with Siren on screen: a patrol car
+     * passing at speed is in range for seconds, and balanced mode only listens about a quarter of
+     * the time. Balanced otherwise, to spare the battery while walking or sitting.
+     */
+    fun bleScanMode(context: Context, prefs: Prefs, driving: Boolean = false, onScreen: Boolean = false) =
+        if (fullSpeedBle(prefs.autoOptimize, isCharging(context), driving, onScreen)) ScanSettings.SCAN_MODE_LOW_LATENCY
+        else ScanSettings.SCAN_MODE_BALANCED
+
+    fun fullSpeedBle(autoOptimize: Boolean, charging: Boolean, driving: Boolean, onScreen: Boolean) =
+        !autoOptimize || charging || driving || onScreen
+
+    /** Moving faster than this (about 10 mph) counts as driving. */
+    const val DRIVING_MPS = 4.5f
 
     /** Only when there's something to listen with and something to listen for. */
     fun rfEnabled(context: Context, prefs: Prefs): Boolean {

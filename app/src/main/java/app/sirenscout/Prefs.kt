@@ -376,6 +376,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("sound_through_car", false)
         set(v) = sp.edit().putBoolean("sound_through_car", v).apply()
     /** Play on the alarm volume, so sounds are heard even with the phone on silent. */
+    /** Keep the screen on while Siren is open on a charger, so every signal is heard (Android filters screen-off scans). */
+    var screenOnCharging: Boolean
+        get() = sp.getBoolean("screen_on_charging", false)
+        set(v) = sp.edit().putBoolean("screen_on_charging", v).apply()
+
     /** The finder's feedback: 0 beeps, 1 vibration, 2 both. */
     var finderFeedback: Int
         get() = sp.getInt("finder_feedback", 0)

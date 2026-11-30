@@ -105,8 +105,25 @@ class MainActivity : ComponentActivity() {
         startIfAsked(intent)
     }
 
+    /** Keep the screen on while open on a charger, if chosen (after RF Sentinel's "On while charging"). */
+    private val powerReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) = applyScreenOn()
+    }
+
+    private fun applyScreenOn() {
+        val keep = Prefs(this).screenOnCharging && AutoTune.isCharging(this)
+        if (keep) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
     override fun onResume() {
         super.onResume()
+        applyScreenOn()
+        runCatching {
+            ContextCompat.registerReceiver(this, powerReceiver, android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED)
+            }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
         WifiNudge.shown(true)
         Bubble.refresh(this) // hidden while Siren is on screen
         // Started from the background by the car without location: now Siren is open, add it.
@@ -268,6 +285,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        runCatching { unregisterReceiver(powerReceiver) }
         WifiNudge.shown(false)
         Bubble.refresh(this)
         super.onPause()

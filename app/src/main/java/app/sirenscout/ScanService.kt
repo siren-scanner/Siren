@@ -156,6 +156,7 @@ class ScanService : Service() {
         startWifi()
         startRf()
         startAircraft()
+        scope.launch { WifiNudge.onScreen.collect { checkBleSpeed() } }
         if (prefs.airDrones && prefs.airNan && NanRemoteId.supported(this)) {
             nan = NanRemoteId(this) { transmitter, element -> onRemoteId(transmitter, NAN_RSSI) { RemoteId.fromWifiElement(element, it) } }
                 .also { it.start() }
@@ -287,7 +288,7 @@ class ScanService : Service() {
             // Picked on every restart, so plugging in or unplugging takes effect within minutes.
             // Finding a device always gets the fastest mode, whatever the battery.
             val mode = if (Detections.finding.value != null) ScanSettings.SCAN_MODE_LOW_LATENCY
-            else AutoTune.bleScanMode(this@ScanService, prefs)
+            else AutoTune.bleScanMode(this@ScanService, prefs, driving, WifiNudge.sirenOnScreen).also { bleFast = it == ScanSettings.SCAN_MODE_LOW_LATENCY }
             val settings = ScanSettings.Builder().setScanMode(mode).apply {
                 // Also hear Bluetooth 5 long-range broadcasts, which many drones use for Remote ID.
                 if (btAdapter?.isLeCodedPhySupported == true) setLegacy(false).setPhy(ScanSettings.PHY_LE_ALL_SUPPORTED)
@@ -834,7 +835,22 @@ class ScanService : Service() {
     private var drive: Traces.Recorder? = null
     private var nan: NanRemoteId? = null
 
+    /** Driving (from GPS speed) and whether the BLE scan is at full speed: a change restarts it in the right mode. */
+    @Volatile private var driving = false
+    @Volatile private var bleFast = false
+
+    /** Restarts the BLE scan if driving or Siren being on screen changed what speed it should run at. */
+    fun checkBleSpeed() {
+        if (!started || Detections.finding.value != null) return
+        val want = AutoTune.fullSpeedBle(prefs.autoOptimize, AutoTune.isCharging(this), driving, WifiNudge.sirenOnScreen)
+        if (want != bleFast) bleRestart.trySend(Unit)
+    }
+
     private val locationListener = LocationListener { loc ->
+        if (loc.hasSpeed()) {
+            val now = loc.speed >= AutoTune.DRIVING_MPS
+            if (now != driving) { driving = now; checkBleSpeed() }
+        }
         if (loc.provider == LocationManager.GPS_PROVIDER) {
             odometer.add(loc.latitude, loc.longitude, loc.accuracy, loc.takeIf { it.hasSpeed() }?.speed, loc.time)
             drive?.add(loc)
@@ -1147,7 +1163,7 @@ class ScanService : Service() {
         /** After a refusal, try fast scans again this much later (the Developer option may have changed). */
         private const val FAST_WIFI_RETRY_MS = 10 * 60_000L
         /** Exact advertised names worth catching with the screen off (filters can't do patterns). */
-        private val SCREEN_OFF_NAMES = listOf("Flock", "Penguin", "Pigvision", "FS Ext Battery")
+        private val SCREEN_OFF_NAMES = listOf("Flock", "Penguin", "Pigvision", "FS Ext Battery", "BodyWorn Remote")
         private const val LOCATION_MAX_AGE_MS = 60_000L
         private const val HISTORY_FLUSH_MS = 15_000L
     }

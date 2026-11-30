@@ -104,6 +104,14 @@ fun SettingsScreen(onClose: () -> Unit) {
                             val prefs = Prefs(LocalContext.current)
                             var auto by remember { mutableStateOf(prefs.autoOptimize) }
                             AutoOffWarning()
+                            var screenOn by remember { mutableStateOf(prefs.screenOnCharging) }
+                            SettingRow(
+                                "Keep the screen on while charging",
+                                "With Siren open on a charger (in the car, say) the screen stays on, so Siren hears everything: with the screen off, " +
+                                    "Android only passes on a few kinds of Bluetooth signal, and some police gear (WatchGuard, Digital Ally and other " +
+                                    "body and in-car cameras) can't be heard. Bluetooth also scans at full speed while driving.",
+                                screenOn,
+                            ) { screenOn = it; prefs.screenOnCharging = it }
                             ScanningSettings(prefs, auto) { auto = it; prefs.autoOptimize = it }
                             AutoEnableSettings(prefs)
                         }

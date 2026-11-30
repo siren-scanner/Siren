@@ -183,7 +183,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
             DeepLink.pending.value = null
             showSettings = false
             when (l) {
-                is DeepLink.Device -> (Detections.items.value[l.key] ?: history.lastOrNull { it.key == l.key })?.let { detailTarget = it }
+                is DeepLink.Device -> (Detections.items.value[l.key] ?: history.lastOrNull { it.key == l.key } ?: PlaceWatch.snapshot(l.key))?.let { detailTarget = it }
                 is DeepLink.Air -> airTarget = AirWatch.contacts.value[l.key] ?: AirContact(
                     key = l.key,
                     kind = if (l.key.startsWith("drone|")) AirContact.Kind.DRONE else AirContact.Kind.AIRCRAFT,

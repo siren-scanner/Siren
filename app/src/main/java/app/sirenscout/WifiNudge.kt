@@ -14,8 +14,12 @@ object WifiNudge {
     /** Wakes the Wi-Fi loop for an immediate scan. */
     val wake = Channel<Unit>(Channel.CONFLATED)
 
+    /** The same, for the scan to follow (full-speed Bluetooth while Siren is on screen). */
+    val onScreen = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     fun shown(on: Boolean) {
         sirenOnScreen = on
+        onScreen.value = on
         if (on) wake.trySend(Unit)
     }
 }

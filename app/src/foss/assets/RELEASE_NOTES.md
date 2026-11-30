@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.20 · Nov 30, 2026
+- Better pinpointing of parked devices: readings are grouped by spot, the device's power is kept to what real radios do, and the circle now shows where it's likely to be (8 in 10). Along one straight road, where the side can't be told, the circle covers both sides instead of guessing one. The pin moves to the estimate only once it's within about 35 m; otherwise it stays where the device was strongest and the circle shows the area.
+
 ## 1.1.19 · Nov 30, 2026
 - Floating alert bubble (Settings > Alerts, off until you turn it on): a small bubble over other apps like Google Maps or Waze while scanning - green all clear, orange something flagged, red an alert - and a card for a few seconds with what was found, how far and how sure. Drag it anywhere, tap it to open Siren; hidden while Siren is open. Asks for Display over other apps when you turn it on.
 

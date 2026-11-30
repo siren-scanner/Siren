@@ -843,7 +843,8 @@ private fun OsmMap(ui: MapUi, layers: MapLayers, onAirDetails: (AirContact) -> U
             }
             // A pin at the estimated location when there is one, else where it was strongest.
             val est = Detections.estimate(d)
-            marker.position = est?.let { GeoPoint(it.lat, it.lon) } ?: GeoPoint(d.lat!!, d.lon!!)
+            // On the estimate only when it's tight; else where it was strongest, the circle showing the area.
+            marker.position = est?.takeIf { it.radiusM <= LocationEstimator.PIN_MAX_RADIUS_M }?.let { GeoPoint(it.lat, it.lon) } ?: GeoPoint(d.lat!!, d.lon!!)
             // A circle is only worth drawing for the pin you tapped, or a matched device whose estimate
             // is fairly tight. Every nearby device's big circle from one spot just piles up as clutter.
             if (est != null && showCircle(d, est, layers.selected)) {

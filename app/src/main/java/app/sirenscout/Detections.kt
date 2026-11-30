@@ -189,7 +189,7 @@ object Detections {
         val list = readings[d.key] ?: return d.estimate
         val cached = estimates[d.key]
         if (cached != null && cached.first == list.size) return cached.second
-        val e = LocationEstimator.estimate(list.toList())
+        val e = LocationEstimator.estimate(list.toList(), wifi = d.source == Source.WIFI)
         estimates[d.key] = list.size to e
         return e
     }

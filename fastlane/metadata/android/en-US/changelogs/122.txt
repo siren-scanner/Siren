@@ -1,0 +1,2 @@
+- Better pinpointing of parked devices: readings are grouped by spot, the device's power is kept to what real radios do, and the circle now shows where it's likely to be (8 in 10). Along one straight road, where the side can't be told, the circle covers both sides instead of guessing one. The pin moves to the estimate only once it's within about 35 m; otherwise it stays where the device was strongest and the circle shows the area.
+- Floating alert bubble (Settings > Alerts, o

@@ -56,4 +56,26 @@ class LocationEstimatorTest {
         val flat = straight().mapIndexed { i, (x, y) -> Reading(lat0 + y / mLat, lon0 + x / mLon, -70.0, i * 1000L) }
         assertNull(LocationEstimator.estimate(flat)) // signal never changes
     }
+
+    @Test
+    fun `one straight road - centre on the road, circle covering both sides (after RF Sentinel's Locator)`() {
+        val e = LocationEstimator.estimate(drive(straight(), 120.0, 40.0))!!
+        val (x, y) = meters(e)
+        assertTrue("centre should be on the road, was ${y} m off", kotlin.math.abs(y) < 10)
+        // Either side fits: both the true spot and its mirror image are inside the circle.
+        assertTrue(hypot(x - 120, y - 40) <= e.radiusM + 1)
+        assertTrue(hypot(x - 120, y + 40) <= e.radiusM + 1)
+        assertTrue("a pin isn't claimed on a two-sided guess", e.radiusM > LocationEstimator.PIN_MAX_RADIUS_M)
+    }
+
+    @Test
+    fun `a device that moved while you drove gets no estimate`() {
+        // Strong at both ends of the road and weak in the middle: no single spot explains that.
+        val path = straight()
+        val readings = path.mapIndexed { i, (x, y) ->
+            val rssi = if (kotlin.math.abs(x) > 200) -50.0 else -95.0
+            Reading(lat0 + y / mLat, lon0 + x / mLon, rssi, i * 1000L)
+        }
+        assertNull(LocationEstimator.estimate(readings))
+    }
 }

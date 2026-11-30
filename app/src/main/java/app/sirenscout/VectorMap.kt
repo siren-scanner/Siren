@@ -502,7 +502,8 @@ private class VectorHolder(private val context: android.content.Context, private
     private fun Style.src(id: String) = getSourceAs<GeoJsonSource>(id)
 
     private fun pinPoint(d: Detection): Point {
-        val est = Detections.estimate(d)
+        // On the estimate only when it's tight; else where it was strongest, the circle showing the area.
+        val est = Detections.estimate(d)?.takeIf { it.radiusM <= LocationEstimator.PIN_MAX_RADIUS_M }
         return Point.fromLngLat(est?.lon ?: d.lon!!, est?.lat ?: d.lat!!)
     }
 

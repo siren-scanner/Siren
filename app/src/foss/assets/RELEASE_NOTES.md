@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.15 · Nov 30, 2026
+- Quick Settings tile and home-screen widget: start or stop scanning without opening Siren. The widget shows the threat level (red when something is alerting, green all clear), how many devices are nearby and flagged, and a start / stop button. If Siren needs a permission or Bluetooth first, they open Siren to do it.
+
 ## 1.1.14 · Nov 30, 2026
 - Snooze, like a radar detector's mute: tap the speaker on the main screen to silence every alert for the length set in Settings > Alerts (minutes left show on it); hold it for 5-60 minutes or until you turn it back on. Alert notifications get Snooze all and Mute this (one device, 30 min). Includes 1.1.12 and 1.1.13.
 

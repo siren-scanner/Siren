@@ -85,6 +85,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             SirenScoutApp(onStart = ::requestStart, onStop = ::stopScanning)
         }
+        startIfAsked(intent)
+    }
+
+    /** The tile or widget couldn't start the scan by itself (permissions, Bluetooth): do it here. */
+    private fun startIfAsked(intent: Intent?) {
+        if (intent?.getBooleanExtra(ScanControl.EXTRA_START, false) != true) return
+        intent.removeExtra(ScanControl.EXTRA_START)
+        if (!Detections.status.value.running) requestStart()
     }
 
     /** A notification tapped while Siren is already open. */
@@ -94,6 +102,7 @@ class MainActivity : ComponentActivity() {
         DeepLink.handle(intent)
         SearchTogether.handleLink(intent)
         if (SearchTogether.codeFromLink(intent.dataString) != null) intent.data = null
+        startIfAsked(intent)
     }
 
     override fun onResume() {

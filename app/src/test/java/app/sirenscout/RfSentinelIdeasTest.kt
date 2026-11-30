@@ -133,4 +133,13 @@ class RfSentinelIdeasTest {
         assertFalse(Snooze.deviceMuted("BLE|02:00:00:00:00:02", now))
         assertFalse(Snooze.deviceMuted(null, now))
     }
+
+    @Test
+    fun `widget headline shows the threat level`() {
+        assertEquals("Siren · not scanning", Threat(false, 0, 0, 0, null).headline)
+        assertEquals("Tap \u25B6 to start", Threat(false, 0, 0, 0, null).counts)
+        assertEquals("\u2713 All clear", Threat(true, 40, 2, 0, null).headline)
+        assertEquals("40 nearby · 2 flagged", Threat(true, 40, 2, 0, null).counts)
+        assertEquals("\u26A0 Police equipment (+2)", Threat(true, 40, 5, 3, "Police equipment").headline)
+    }
 }

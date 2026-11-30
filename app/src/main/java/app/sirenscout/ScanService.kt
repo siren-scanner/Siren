@@ -116,6 +116,7 @@ class ScanService : Service() {
         btAdapter = getSystemService(BluetoothManager::class.java)?.adapter
         wifi = applicationContext.getSystemService(WifiManager::class.java)
         Detections.setStatus { ScanStatus(running = true) }
+        ScanControl.changed(this)
         ScanHealth.started()
 
         ContextCompat.registerReceiver(
@@ -167,6 +168,7 @@ class ScanService : Service() {
         scope.launch {
             while (isActive) {
                 delay(5_000)
+                runCatching { StatusWidget.maybeUpdate(this@ScanService) }
                 val now = System.currentTimeMillis()
                 val items = Detections.items.value.values
                 for (g in PoliceCars.update(items, Detections::signal, now)) {
@@ -218,6 +220,7 @@ class ScanService : Service() {
             getSystemService(LocationManager::class.java)?.removeUpdates(locationListener)
         }
         Detections.setStatus { ScanStatus(running = false) }
+        ScanControl.changed(this)
         ScanHealth.stopped()
         super.onDestroy()
     }

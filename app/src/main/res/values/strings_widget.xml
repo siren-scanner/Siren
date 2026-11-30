@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Threat level, what Siren hears and a start / stop button</string>
+    <string name="tile_label">Siren scan</string>
+</resources>

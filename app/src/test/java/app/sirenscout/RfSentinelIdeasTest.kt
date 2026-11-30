@@ -210,4 +210,16 @@ class RfSentinelIdeasTest {
         assertEquals(90f, cam.views.first().bearing, 0.1f)
         assertEquals(CameraKind.PLATE_READER, CameraBulk.parseCamera(seen[1])!!.kind) // every DeFlock entry is a plate reader
     }
+
+    @Test
+    fun `map filter hides plate readers or speed cameras separately`() {
+        val plate = Camera(1, 10.0, 20.0, emptyList(), "Flock Safety", null, CameraKind.PLATE_READER)
+        val speed = Camera(2, 10.0, 20.0, emptyList(), null, null, CameraKind.SPEED)
+        val red = Camera(3, 10.0, 20.0, emptyList(), null, null, CameraKind.RED_LIGHT)
+        val all = listOf(plate, speed, red)
+        assertEquals(all, MapFilter.cameras(all, emptySet()))
+        assertEquals(listOf(speed, red), MapFilter.cameras(all, setOf(MapFilter.Item.PLATE)))
+        assertEquals(listOf(plate), MapFilter.cameras(all, setOf(MapFilter.Item.SPEED)))
+        assertEquals(emptyList<Camera>(), MapFilter.cameras(all, setOf(MapFilter.Item.PLATE, MapFilter.Item.SPEED)))
+    }
 }

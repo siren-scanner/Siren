@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.22 · Nov 30, 2026
+- Filter the map (Map > Layers > Show on the map): turn off any of devices, plate readers (Flock and others), speed and red-light cameras, traffic-stop and crash hotspots, live police calls, or drones and aircraft - e.g. hide the plate readers to see the hotspots under them. Remembered; alerts aren't affected.
+
 ## 1.1.21 · Nov 30, 2026
 - Cameras ahead of time (Settings > Storage): download every plate reader, speed and red-light camera within 10-200 km now, so they're on the map and warn you even with no signal; refreshed weekly on Wi-Fi, with progress and storage size shown. Plate readers come from DeFlock's files (no location is sent); speed and red-light cameras from OpenStreetMap, which only learns the area rounded to about 10 km. The classic map now draws only the cameras near the view.
 

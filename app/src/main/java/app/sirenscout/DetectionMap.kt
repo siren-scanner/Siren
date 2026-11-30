@@ -192,14 +192,17 @@ fun DetectionMap(
             delay(5 * 60_000L) // new encounters are saved every few minutes
         }
     }
+    remember { MapFilter.load(context) }
+    val hiddenOnMap by MapFilter.hidden.collectAsStateWithLifecycle()
+    val filteredCameras = remember(wantedCameras, hiddenOnMap) { MapFilter.cameras(wantedCameras, hiddenOnMap) }
     val layers = MapLayers(
-        located = detections.filter { it.lat != null && it.lon != null },
+        located = if (MapFilter.Item.DEVICES in hiddenOnMap) emptyList() else detections.filter { it.lat != null && it.lon != null },
         selected = ui.selected.value,
-        cameras = wantedCameras.takeIf { showCameras },
-        hotspots = hotspots.takeIf { showPolice },
-        live = liveCalls.takeIf { showPolice },
+        cameras = filteredCameras.takeIf { showCameras },
+        hotspots = hotspots.takeIf { showPolice && MapFilter.Item.HOTSPOTS !in hiddenOnMap },
+        live = liveCalls.takeIf { showPolice && MapFilter.Item.LIVE !in hiddenOnMap },
         together = together, teammates = teammates, teamEstimate = teamEstimate,
-        air = air, heat = heat, drive = drive, alerts = alerts,
+        air = if (MapFilter.Item.AIR in hiddenOnMap) emptyList() else air, heat = heat, drive = drive, alerts = alerts,
     )
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.clipToBounds()) {
         // A short map (sharing the screen with the list) gets slimmer cards and scrolling buttons.
@@ -214,6 +217,43 @@ fun DetectionMap(
 }
 
 /** Which map draws, and the heatmap period; changed from the Layers dialog or Settings. */
+/**
+ * What the map shows (Layers > Show on the map): any kind of thing can be hidden, e.g. plate
+ * readers, to see the hotspots under them. Only the drawing changes; alerts don't.
+ */
+object MapFilter {
+    enum class Item(val label: String) {
+        DEVICES("Devices Siren hears"),
+        PLATE("Plate readers (Flock and others)"),
+        SPEED("Speed and red-light cameras"),
+        HOTSPOTS("Traffic-stop and crash hotspots"),
+        LIVE("Live police calls"),
+        AIR("Drones and aircraft"),
+    }
+    val hidden = kotlinx.coroutines.flow.MutableStateFlow<Set<Item>>(emptySet())
+    private var loaded = false
+
+    fun load(context: android.content.Context) {
+        if (loaded) return
+        loaded = true
+        val names = context.getSharedPreferences(Prefs.FILE, android.content.Context.MODE_PRIVATE).getStringSet("map_hidden", emptySet()).orEmpty()
+        hidden.value = Item.entries.filter { it.name in names }.toSet()
+    }
+
+    fun set(context: android.content.Context, item: Item, show: Boolean) {
+        hidden.value = if (show) hidden.value - item else hidden.value + item
+        context.getSharedPreferences(Prefs.FILE, android.content.Context.MODE_PRIVATE).edit().putStringSet("map_hidden", hidden.value.map { it.name }.toSet()).apply()
+    }
+
+    /** The cameras left to draw. */
+    fun cameras(all: List<Camera>, hidden: Set<Item>): List<Camera> = when {
+        Item.PLATE in hidden && Item.SPEED in hidden -> emptyList()
+        Item.PLATE in hidden -> all.filter { it.kind != CameraKind.PLATE_READER }
+        Item.SPEED in hidden -> all.filter { it.kind == CameraKind.PLATE_READER }
+        else -> all
+    }
+}
+
 object MapStyle {
     const val VECTOR = "vector"
     const val OSM = "osm"
@@ -522,7 +562,22 @@ private fun LayersDialog(onDismiss: () -> Unit, onShowDrive: (Traces.Shown) -> U
         title = { Text("Map layers") },
         text = {
             androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                item { Text("Map", style = MaterialTheme.typography.titleSmall) }
+                item { Text("Show on the map", style = MaterialTheme.typography.titleSmall) }
+                item {
+                    val hidden by MapFilter.hidden.collectAsStateWithLifecycle()
+                    Column {
+                        MapFilter.Item.entries.forEach { item ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().clickable { MapFilter.set(context, item, item in hidden) },
+                            ) {
+                                androidx.compose.material3.Checkbox(checked = item !in hidden, onCheckedChange = { MapFilter.set(context, item, it) })
+                                Text(item.label, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+                item { Text("Map", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp)) }
                 if (MapStyle.fellBack.value) item {
                     Text("The vector map failed to start last time, so the classic map is back. You can try it again.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300))
                 }

@@ -444,6 +444,24 @@ private fun AlertSoundSettings() {
         "Off: always from the phone's own speaker. On: through the car or headphones, like navigation directions.",
         throughCar,
     ) { throughCar = it; prefs.soundThroughCar = it }
+    var bubble by remember { mutableStateOf(Bubble.enabled(context) && Bubble.allowed(context)) }
+    // Coming back from Android's "Display over other apps" page: on if it was allowed.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        if (Bubble.enabled(context) && !Bubble.allowed(context)) Bubble.setEnabled(context, false)
+        bubble = Bubble.enabled(context) && Bubble.allowed(context)
+        onPauseOrDispose { }
+    }
+    SettingRow(
+        "Floating alert bubble",
+        "A small bubble over other apps (Google Maps, Waze) while scanning: green all clear, orange something flagged, red an alert - " +
+            "and a card for a few seconds with what was found, how far and how sure. Drag it anywhere; tap it to open Siren. " +
+            "Needs Display over other apps.",
+        bubble,
+    ) {
+        Bubble.setEnabled(context, it)
+        if (it && !Bubble.allowed(context)) context.startActivity(Bubble.permissionIntent(context))
+        bubble = it && Bubble.allowed(context)
+    }
     var speak by remember { mutableStateOf(prefs.speakAlerts) }
     SettingRow(
         "Speak alerts",

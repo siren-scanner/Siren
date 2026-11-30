@@ -66,6 +66,13 @@ object AlertNotify {
             n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.let { Speaker.say(context, Speaker.spoken(it.toString())) }
         }
         if (enabled(context, kind)) runCatching { NotificationManagerCompat.from(context).notify(id, n) }
+        // The floating bubble's card (if it's showing): what, how far, how sure.
+        val title = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+        if (title != null && Bubble.enabled(context)) {
+            val sure = deviceKey?.let { Detections.items.value[it] }?.signature?.confidence?.name?.lowercase()?.let { "$it confidence" }
+            val detail = listOfNotNull(n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString(), sure).joinToString(" · ")
+            Bubble.alertCard(context, title, detail)
+        }
     }
 
     /**

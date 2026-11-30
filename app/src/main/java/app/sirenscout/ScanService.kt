@@ -176,6 +176,7 @@ class ScanService : Service() {
             while (isActive) {
                 delay(5_000)
                 runCatching { StatusWidget.maybeUpdate(this@ScanService) }
+                runCatching { Bubble.refresh(this@ScanService) }
                 val now = System.currentTimeMillis()
                 val items = Detections.items.value.values
                 for (g in PoliceCars.update(items, Detections::signal, now)) {
@@ -221,6 +222,7 @@ class ScanService : Service() {
     }.onFailure { AppLog.w("startForeground refused (location=$withLocation): ${it.javaClass.simpleName}") }.isSuccess
 
     override fun onDestroy() {
+        Bubble.hide(this)
         runCatching { nan?.stop() }
         nan = null
         NanRemoteId.lastStatus = "off"

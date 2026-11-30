@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.19 · Nov 30, 2026
+- Floating alert bubble (Settings > Alerts, off until you turn it on): a small bubble over other apps like Google Maps or Waze while scanning - green all clear, orange something flagged, red an alert - and a card for a few seconds with what was found, how far and how sure. Drag it anywhere, tap it to open Siren; hidden while Siren is open. Asks for Display over other apps when you turn it on.
+
 ## 1.1.18 · Nov 30, 2026
 - Drones over Wi-Fi Aware (Settings > Drones & aircraft, off until you turn it on): many newer drones (DJI, most EU models) send Remote ID over Wi-Fi Aware, which ordinary Wi-Fi scanning can't hear; Siren can now listen for it too, on phones that support it. Listen only - nothing is sent.
 

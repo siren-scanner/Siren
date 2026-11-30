@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         WifiNudge.shown(true)
+        Bubble.refresh(this) // hidden while Siren is on screen
         // Started from the background by the car without location: now Siren is open, add it.
         if (Detections.status.value.running && !ScanService.withLocation) {
             runCatching { startService(Intent(this, ScanService::class.java).setAction(ScanService.ACTION_UPGRADE_LOCATION)) }
@@ -268,6 +269,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         WifiNudge.shown(false)
+        Bubble.refresh(this)
         super.onPause()
     }
 

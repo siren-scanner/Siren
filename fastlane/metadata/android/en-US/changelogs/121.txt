@@ -1,0 +1,2 @@
+- Floating alert bubble (Settings > Alerts, off until you turn it on): a small bubble over other apps like Google Maps or Waze while scanning - green all clear, orange something flagged, red an alert - and a card for a few seconds with what was found, how far and how sure. Drag it anywhere, tap it to open Siren; hidden while Siren is open. Asks for Display over other apps when you turn it on.
+- Drones over Wi-Fi Aware (Settings > Drones & aircraft, off until you turn it on): 

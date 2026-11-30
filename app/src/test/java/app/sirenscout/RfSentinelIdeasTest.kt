@@ -179,4 +179,11 @@ class RfSentinelIdeasTest {
         r.heard("x", t0, 10.000, 20.000); r.heard("x", t0 + 61_000L, 10.018, 20.000); r.heard("x", t0 + 122_000L, 10.036, 20.000)
         assertEquals(0, r.follower("x", t0 + 122_000L, 10 * 60_000L, 1_000.0))
     }
+
+    @Test
+    fun `bubble colour follows the threat level`() {
+        assertEquals(Bubble.Level.CLEAR, Bubble.level(Threat(true, 30, 0, 0, null)))
+        assertEquals(Bubble.Level.FLAGGED, Bubble.level(Threat(true, 30, 2, 0, null)))
+        assertEquals(Bubble.Level.ALERT, Bubble.level(Threat(true, 30, 2, 1, "Police equipment")))
+    }
 }

@@ -84,6 +84,16 @@
             android:name=".AlertActionReceiver"
             android:exported="false" />
 
+        <!-- Start in the car: the chosen car's Bluetooth connecting / disconnecting (system broadcasts). -->
+        <receiver
+            android:name=".CarBluetoothReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Home-screen widget and Quick Settings tile (start / stop, threat level). -->
         <receiver
             android:name=".StatusWidget"

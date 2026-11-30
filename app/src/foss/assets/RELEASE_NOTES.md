@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.16 · Nov 30, 2026
+- Start in the car (Settings > Car display): pick your car from the phone's paired Bluetooth devices, and scanning starts when it connects and stops when it disconnects - only if the car started it, so a scan you started yourself keeps going. Optionally records the drive. Off until you turn it on.
+
 ## 1.1.15 · Nov 30, 2026
 - Quick Settings tile and home-screen widget: start or stop scanning without opening Siren. The widget shows the threat level (red when something is alerting, green all clear), how many devices are nearby and flagged, and a start / stop button. If Siren needs a permission or Bluetooth first, they open Siren to do it.
 

@@ -120,7 +120,11 @@ fun SettingsScreen(onClose: () -> Unit) {
                             HorizontalDivider()
                             HiddenList()
                         }
-                        SettingsPage.CAR -> CarDisplaySettings(Prefs(LocalContext.current))
+                        SettingsPage.CAR -> {
+                            CarStartSettings()
+                            HorizontalDivider()
+                            CarDisplaySettings(Prefs(LocalContext.current))
+                        }
                         SettingsPage.DATA -> {
                             val context = LocalContext.current
                             Text("Backup", style = MaterialTheme.typography.titleSmall)
@@ -637,6 +641,43 @@ private fun AutoOffWarning() {
                 style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = { AutoOff.dismiss(context); times = 0 }) { Text("Dismiss") }
+        }
+    }
+}
+
+/** Start in the car: pick the car's Bluetooth; scanning starts when it connects (after RF Sentinel). */
+@Composable
+private fun CarStartSettings() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(CarStart.enabled(context)) }
+    var record by remember { mutableStateOf(CarStart.record(context)) }
+    var cars by remember { mutableStateOf(CarStart.cars(context)) }
+    Text("Start in the car", style = MaterialTheme.typography.titleSmall)
+    SettingRow(
+        "Start scanning when my car connects",
+        "Scanning starts when the phone connects to your car's Bluetooth and stops when it disconnects (only if the car started it). " +
+            "Your car is remembered on this phone only.",
+        on,
+    ) { on = it; CarStart.setEnabled(context, it) }
+    if (on) {
+        val paired = remember { CarStart.paired(context) }
+        Text("Which is your car?", style = MaterialTheme.typography.bodyMedium)
+        if (paired.isEmpty()) Text(
+            "No paired Bluetooth devices yet - pair the phone with your car first (or allow Nearby devices for Siren).",
+            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        )
+        paired.forEach { (address, name) ->
+            val picked = address in cars
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = picked, onCheckedChange = { v ->
+                    cars = if (v) cars + address else cars - address
+                    CarStart.setCars(context, cars)
+                })
+            }
+        }
+        SettingRow("Record the drive", "Saves the route of a scan the car started (Map > Layers > Drives), even if Record my drives is off.", record) {
+            record = it; CarStart.setRecord(context, it)
         }
     }
 }

@@ -77,6 +77,10 @@ class ScanService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_UPGRADE_LOCATION) {
+            if (started && !withLocation) goForeground(withLocation = true)
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
@@ -100,14 +104,13 @@ class ScanService : Service() {
         if (started) return START_NOT_STICKY
         started = true
 
-        ServiceCompat.startForeground(
-            this, ONGOING_ID, ongoingNotification(),
-            if (Build.VERSION.SDK_INT >= 29) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            } else 0,
-        )
+        // Started from the background (the car connecting), Android may refuse location: then start
+        // without it, and MainActivity upgrades it the next time Siren is opened (after RF Sentinel).
+        if (!goForeground(withLocation = true)) goForeground(withLocation = false)
         prefs = Prefs(this)
-        if (prefs.recordDrives) drive = Traces.Recorder(this)
+        val byCar = intent?.getBooleanExtra(CarStart.EXTRA_BY_CAR, false) == true
+        if (!byCar) CarStart.startedByHand(this)
+        if (prefs.recordDrives || (byCar && CarStart.record(this))) drive = Traces.Recorder(this)
         Hidden.init(this)
         TrackerMutes.init(this)
         WatchRules.init(this)
@@ -201,6 +204,17 @@ class ScanService : Service() {
         // Not sticky: Android won't let a location foreground service restart from the background.
         return START_NOT_STICKY
     }
+
+    private fun goForeground(withLocation: Boolean): Boolean = runCatching {
+        ServiceCompat.startForeground(
+            this, ONGOING_ID, ongoingNotification(),
+            if (Build.VERSION.SDK_INT >= 29) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or (if (withLocation) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+            } else 0,
+        )
+        Companion.withLocation = withLocation
+        if (!withLocation) AppLog.w("Started from the background without location; it comes on when Siren is opened")
+    }.onFailure { AppLog.w("startForeground refused (location=$withLocation): ${it.javaClass.simpleName}") }.isSuccess
 
     override fun onDestroy() {
         runCatching { SdrDriver.stop() }
@@ -1039,6 +1053,11 @@ class ScanService : Service() {
 
     companion object {
         const val ACTION_STOP = "app.sirenscout.STOP"
+        const val ACTION_UPGRADE_LOCATION = "app.sirenscout.UPGRADE_LOCATION"
+
+        /** False while running without location (started from the background); MainActivity upgrades it. */
+        @Volatile var withLocation = true
+            private set
         const val ACTION_MARK = "app.sirenscout.MARK"
         const val ACTION_MUTE_TRACKER = "app.sirenscout.MUTE_TRACKER"
         private const val EXTRA_SIGNATURE = "signature"

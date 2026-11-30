@@ -1,0 +1,2 @@
+- Start in the car (Settings > Car display): pick your car from the phone's paired Bluetooth devices, and scanning starts when it connects and stops when it disconnects - only if the car started it, so a scan you started yourself keeps going. Optionally records the drive. Off until you turn it on.
+- Quick Settings tile and home-screen widget: start or stop scanning without opening Siren. The widget shows the threat level (red when something is alerting, green all clear), how 

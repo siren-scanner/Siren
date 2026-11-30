@@ -1,2 +1,0 @@
-- Quick Settings tile and home-screen widget: start or stop scanning without opening Siren. The widget shows the threat level (red when something is alerting, green all clear), how many devices are nearby and flagged, and a start / stop button. If Siren needs a permission or Bluetooth first, they open Siren to do it.
-- Snooze, like a radar detector's mute: tap the speaker on the main screen to silence every alert for the length set in Settings > Alerts (minutes left show on i

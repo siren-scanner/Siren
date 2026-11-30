@@ -142,4 +142,18 @@ class RfSentinelIdeasTest {
         assertEquals("40 nearby · 2 flagged", Threat(true, 40, 2, 0, null).counts)
         assertEquals("\u26A0 Police equipment (+2)", Threat(true, 40, 5, 3, "Police equipment").headline)
     }
+
+    @Test
+    fun `car start - starts on the chosen car, stops only a scan the car started`() {
+        val car = setOf("02:11:22:33:44:55")
+        fun d(addr: String, connected: Boolean, running: Boolean, byCar: Boolean, enabled: Boolean = true) =
+            CarStart.decide(enabled, car, addr, connected, running, byCar)
+        assertEquals(CarStart.Action.START, d("02:11:22:33:44:55", connected = true, running = false, byCar = false))
+        assertEquals(CarStart.Action.START, d("02:11:22:33:44:55".lowercase(), connected = true, running = false, byCar = false))
+        assertEquals(CarStart.Action.NOTHING, d("02:99:99:99:99:99", connected = true, running = false, byCar = false)) // headphones
+        assertEquals(CarStart.Action.NOTHING, d("02:11:22:33:44:55", connected = true, running = false, byCar = false, enabled = false))
+        assertEquals(CarStart.Action.NOTHING, d("02:11:22:33:44:55", connected = true, running = true, byCar = false)) // already scanning
+        assertEquals(CarStart.Action.STOP, d("02:11:22:33:44:55", connected = false, running = true, byCar = true))
+        assertEquals(CarStart.Action.NOTHING, d("02:11:22:33:44:55", connected = false, running = true, byCar = false)) // started by hand
+    }
 }

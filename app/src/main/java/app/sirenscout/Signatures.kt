@@ -158,6 +158,8 @@ object Signatures {
             // Verified against the IEEE registry: all five are allocated to Inseego Wireless.
             ouis = listOf("00:15:FF", "18:EE:86", "28:80:A2", "78:0C:71", "E0:86:14"),
             note = "Inseego (Skyus, MiFi) routers are common in police and fire vehicles, but also sold as personal hotspots.",
+            // Wavemaker FX-series: Inseego's fixed 5G internet boxes for homes and offices.
+            notNames = names("^FX\\d{4}", "wavemaker"),
         ),
         Signature(
             id = "cradlepoint",

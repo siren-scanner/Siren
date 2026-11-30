@@ -24,6 +24,10 @@ class MatchingTest {
     @Test
     fun `inseego routers are fleet gear on wifi only`() {
         assertEquals("inseego", Signatures.match(Source.WIFI, "78:0C:71:AA:BB:CC", "anything")?.id)
+        // Its home 5G internet boxes aren't vehicle routers.
+        assertEquals(null, Signatures.match(Source.WIFI, "E0:86:14:AA:BB:CC", "FX3100-C9A8")?.id)
+        assertEquals(null, Signatures.match(Source.WIFI, "E0:86:14:AA:BB:CC", "Wavemaker-5G")?.id)
+        assertEquals("inseego", Signatures.match(Source.WIFI, "E0:86:14:AA:BB:CC", "SKYUS-500")?.id)
         assertNull(Signatures.match(Source.BLE, "78:0C:71:AA:BB:CC", null))
     }
 

@@ -463,9 +463,15 @@ class ScanService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 BluetoothAdapter.ACTION_STATE_CHANGED -> when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
-                    // Scanning picks up again by itself when Bluetooth comes back; until then, say so.
-                    BluetoothAdapter.STATE_OFF -> notifyBluetoothOff()
-                    BluetoothAdapter.STATE_ON -> NotificationManagerCompat.from(this@ScanService).cancel(BT_OFF_ID)
+                    // Android cancels BLE scans when Bluetooth goes off and doesn't bring them back, so
+                    // wake the BLE loop both ways: it shows "Bluetooth is off", then starts a new scan.
+                    BluetoothAdapter.STATE_OFF -> { notifyBluetoothOff(); bleRestart.trySend(Unit) }
+                    BluetoothAdapter.STATE_ON -> {
+                        NotificationManagerCompat.from(this@ScanService).cancel(BT_OFF_ID)
+                        bleRestart.trySend(Unit)
+                        if (screenOffScanning) { stopScreenOffScan(); startScreenOffScan() }
+                        AppLog.i("Bluetooth is back on: BLE scan restarted")
+                    }
                 }
                 BluetoothDevice.ACTION_FOUND -> {
                     ScanHealth.classic()

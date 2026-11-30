@@ -156,4 +156,27 @@ class RfSentinelIdeasTest {
         assertEquals(CarStart.Action.STOP, d("02:11:22:33:44:55", connected = false, running = true, byCar = true))
         assertEquals(CarStart.Action.NOTHING, d("02:11:22:33:44:55", connected = false, running = true, byCar = false)) // started by hand
     }
+
+    @Test
+    fun `keeps turning up at three places along the way alerts once, a fixed spot passed twice does not`() {
+        val p = PlaceFollow()
+        val t0 = 1_000_000_000L
+        // Made-up spots about 2 km apart, heard with gaps of 20 minutes.
+        p.heard("tag-1", t0, 10.000, 20.000)
+        p.heard("tag-1", t0 + 20 * 60_000L, 10.018, 20.000)
+        assertEquals(0, p.follower("tag-1", t0 + 20 * 60_000L, 10 * 60_000L, 1_000.0)) // only two places
+        p.heard("tag-1", t0 + 40 * 60_000L, 10.036, 20.000)
+        assertEquals(3, p.follower("tag-1", t0 + 40 * 60_000L, 10 * 60_000L, 1_000.0))
+        assertEquals(0, p.follower("tag-1", t0 + 41 * 60_000L, 10 * 60_000L, 1_000.0)) // once per two hours
+
+        // A camera by the road, passed going and coming back: the same place each time.
+        val q = PlaceFollow()
+        q.heard("cam", t0, 10.000, 20.000); q.heard("cam", t0 + 30 * 60_000L, 10.0005, 20.0005); q.heard("cam", t0 + 60 * 60_000L, 10.000, 20.0003)
+        assertEquals(0, q.follower("cam", t0 + 60 * 60_000L, 10 * 60_000L, 1_000.0))
+
+        // Three places but all within a few minutes: shorter than the follow time.
+        val r = PlaceFollow()
+        r.heard("x", t0, 10.000, 20.000); r.heard("x", t0 + 61_000L, 10.018, 20.000); r.heard("x", t0 + 122_000L, 10.036, 20.000)
+        assertEquals(0, r.follower("x", t0 + 122_000L, 10 * 60_000L, 1_000.0))
+    }
 }

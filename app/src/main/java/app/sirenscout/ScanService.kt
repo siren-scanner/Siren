@@ -675,12 +675,40 @@ class ScanService : Service() {
 
     private lateinit var followDetector: FollowDetector
 
+    private val placeFollow = PlaceFollow()
+
+    /** Notes where you were when [d] was heard; returns how many places, once, when it keeps turning up. */
+    private fun turningUp(d: Detection, minDurationMs: Long, minDistanceM: Double): Int {
+        val loc = currentLocation() ?: return 0
+        val now = System.currentTimeMillis()
+        placeFollow.heard(d.uid, now, loc.latitude, loc.longitude)
+        return placeFollow.follower(d.uid, now, minDurationMs, minDistanceM)
+    }
+
+    private fun notifyTurningUp(d: Detection, places: Int, kind: AlertNotify.Kind) {
+        val what = d.signature?.label ?: "A device"
+        AppLog.i("Keeps turning up: $what at $places places")
+        notifyFollowing(
+            d, "May be following you: keeps turning up",
+            "$what heard at $places separate places along your way",
+            "$what (${d.name ?: d.id}) was heard at $places separate places along your way in the last two hours, " +
+                "with gaps in between - it may be following you rather than staying in range. Last signal ${d.rssi} dBm.",
+            kind = kind,
+        )
+    }
+
     private fun checkFollowing(source: Source, address: String) {
         if (!prefs.followAlerts) return
         val d = Detections.items.value["${source.name}|$address"] ?: return
         val follow = followDetector.sighting(
             d.uid, d.firstSeen, d.lastSeen, odometer.meters, (d.spreadM ?: 0.0) >= WITH_YOU_MIN_SPREAD_M,
-        ) ?: return
+        )
+        if (follow == null) {
+            val places = turningUp(d, prefs.followMinutes * 60_000L, prefs.followDistanceM.toDouble())
+            if (places > 0) notifyTurningUp(d, places, AlertNotify.Kind.FOLLOWING)
+            return
+        }
+        placeFollow.alertedNow(d.uid, System.currentTimeMillis())
         val minutes = follow.durationMs / 60_000
         notifyFollowing(
             d, "Police equipment is traveling with you",
@@ -703,7 +731,16 @@ class ScanService : Service() {
         if (TrackerMutes.isMuted(sigId)) return
         val follow = trackerDetector.sighting(
             d.uid, d.firstSeen, d.lastSeen, odometer.meters, (d.spreadM ?: 0.0) >= WITH_YOU_MIN_SPREAD_M,
-        ) ?: return
+        )
+        if (follow == null) {
+            val places = turningUp(d, prefs.trackerMinutes * 60_000L, TRACKER_MIN_DISTANCE_M)
+            if (places > 0 && System.currentTimeMillis() - (lastTrackerAlert[sigId] ?: 0L) >= TRACKER_TYPE_COOLDOWN_MS) {
+                lastTrackerAlert[sigId] = System.currentTimeMillis()
+                notifyTurningUp(d, places, AlertNotify.Kind.TRACKER)
+            }
+            return
+        }
+        placeFollow.alertedNow(d.uid, System.currentTimeMillis())
         alertedTrackers += d.uid
         // One alert per tracker type per half hour, however often a device changes its address.
         val now = System.currentTimeMillis()

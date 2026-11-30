@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.17 · Nov 30, 2026
+- "Keeps turning up": police gear or a tracker heard at 3 or more separate places along your way within 2 hours - even with gaps, when it drops out of range and comes back - now raises "May be following you". Before, it had to stay in range most of the time. A camera you pass twice counts as one place.
+
 ## 1.1.16 · Nov 30, 2026
 - Start in the car (Settings > Car display): pick your car from the phone's paired Bluetooth devices, and scanning starts when it connects and stops when it disconnects - only if the car started it, so a scan you started yourself keeps going. Optionally records the drive. Off until you turn it on.
 

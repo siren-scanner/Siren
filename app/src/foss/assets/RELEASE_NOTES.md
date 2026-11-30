@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.14 · Nov 30, 2026
+- Snooze, like a radar detector's mute: tap the speaker on the main screen to silence every alert for the length set in Settings > Alerts (minutes left show on it); hold it for 5-60 minutes or until you turn it back on. Alert notifications get Snooze all and Mute this (one device, 30 min). Includes 1.1.12 and 1.1.13.
+
 ## 1.1.13 · Nov 30, 2026
 - Finding a device: a chirp when it is the strongest yet, "you may have passed it" when the signal drops well below its best, beeps that follow the newest reading and stop when it is not heard, and a choice of beeps, vibration or both. Speak alerts (Settings > Alerts): says what was found out loud. Flagged devices show their distance in colour (green far to red very close). New detections: Invoxia GPS trackers, push-to-talk buttons for phone radio apps, FPV drone radios (ExpressLRS). Two phone hotspots sharing a default name are no longer taken for fake Wi-Fi. The export dialog says when to use Safe (e.g. for an AI chatbot).
 

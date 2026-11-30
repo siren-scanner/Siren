@@ -355,6 +355,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
         val slimHeader: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                SnoozeButton()
                 TextButton(onClick = { showMap = false }) { Text("List") }
                 TextButton(onClick = { showMap = false; showSettings = true }) { Text("Settings") }
                 if (status.running) Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = AlertRed)) { Text("Stop") }
@@ -589,6 +590,7 @@ private fun Header(status: ScanStatus, onStart: () -> Unit, onStop: () -> Unit, 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            SnoozeButton()
             TextButton(onClick = onToggleSettings) { Text("Settings") }
             if (status.running) {
                 Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = AlertRed)) { Text("Stop") }

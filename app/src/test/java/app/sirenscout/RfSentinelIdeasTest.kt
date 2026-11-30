@@ -4,6 +4,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** The identifiers and features added after RF Sentinel's (made-up addresses and names). */
@@ -115,5 +116,21 @@ class RfSentinelIdeasTest {
         assertEquals(1, PoliceCars.update(listOf(cam, router), { samples[it].orEmpty() }, now).size)
         assertEquals(0, PoliceCars.update(listOf(cam), { samples[it].orEmpty() }, now + 5_000).size) // broke up
         assertEquals(0, PoliceCars.update(listOf(cam, router), { samples[it].orEmpty() }, now + 10_000).size) // re-formed: same car
+    }
+
+    @Test
+    fun `snooze shows whole minutes left and ends on time, mute this lasts 30 minutes`() {
+        val now = 1_000_000_000L
+        assertEquals(null, Snooze.minutesLeft(0L, now))
+        assertEquals(30L, Snooze.minutesLeft(now + 30 * 60_000L, now))
+        assertEquals(1L, Snooze.minutesLeft(now + 1_000L, now)) // rounds up
+        assertEquals(-1L, Snooze.minutesLeft(Snooze.FOREVER, now))
+        assertTrue(Snooze.isActive(Snooze.FOREVER, now))
+        assertFalse(Snooze.isActive(now - 1, now))
+        Snooze.muteDevice("BLE|02:00:00:00:00:01", now)
+        assertTrue(Snooze.deviceMuted("BLE|02:00:00:00:00:01", now + 29 * 60_000L))
+        assertFalse(Snooze.deviceMuted("BLE|02:00:00:00:00:01", now + 31 * 60_000L))
+        assertFalse(Snooze.deviceMuted("BLE|02:00:00:00:00:02", now))
+        assertFalse(Snooze.deviceMuted(null, now))
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -649,6 +650,17 @@ private fun AlertNotifySettings() {
         "With both off, an alert makes no sound and no notification - it still shows in Siren's lists and on the map.",
         style = MaterialTheme.typography.bodySmall, color = Color.Gray,
     )
+    var snoozeLen by remember { mutableStateOf(Snooze.minutesSetting(context)) }
+    Text("Snooze length", style = MaterialTheme.typography.bodyMedium)
+    Text(
+        "Tapping the speaker on the main screen (or Snooze all on an alert) silences every alert for this long. Hold the speaker for other lengths.",
+        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        Snooze.CHOICES.forEach { m ->
+            FilterChip(selected = snoozeLen == m, onClick = { snoozeLen = m; Snooze.setMinutesSetting(context, m) }, label = { Text("$m min") })
+        }
+    }
     AlertNotify.Kind.entries.forEach { kind ->
         var sound by remember { mutableStateOf(AlertNotify.soundOn(context, kind)) }
         var notify by remember { mutableStateOf(AlertNotify.enabled(context, kind)) }

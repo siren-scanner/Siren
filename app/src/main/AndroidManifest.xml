@@ -80,6 +80,10 @@
             android:name=".InstallResultReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".AlertActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".ScanService"
             android:exported="false"

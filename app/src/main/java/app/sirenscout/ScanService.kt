@@ -740,7 +740,7 @@ class ScanService : Service() {
             .setGroup("siren-" + DeepLink.Device(d.key).encode())
             .setAutoCancel(true)
             .apply { action?.let(::addAction) }
-        AlertNotify.alert(this, kind, followNotificationId(d), n)
+        AlertNotify.alert(this, kind, followNotificationId(d), n, deviceKey = d.key)
     }
 
     // --- History ---
@@ -875,7 +875,7 @@ class ScanService : Service() {
                 .setTimeoutAfter(60_000)
             AlertNotify.alert(
                 this, AlertNotify.forCamera(cam.kind),
-                CAMERA_ID_BASE + Math.floorMod(cam.id, 1000L).toInt(), n,
+                CAMERA_ID_BASE + Math.floorMod(cam.id, 1000L).toInt(), n, deviceKey = "camera:${cam.id}",
             )
         }
     }
@@ -953,7 +953,7 @@ class ScanService : Service() {
             .setGroup("siren-" + DeepLink.Air(c.key, c.title).encode())
             .setAutoCancel(true)
             .setTimeoutAfter(10 * 60_000L)
-        AlertNotify.alert(this, AlertNotify.Kind.AIR, AIR_ID_BASE + Math.floorMod(c.key.hashCode(), 1000), n)
+        AlertNotify.alert(this, AlertNotify.Kind.AIR, AIR_ID_BASE + Math.floorMod(c.key.hashCode(), 1000), n, deviceKey = "air:${c.key}")
     }
 
     /**
@@ -1001,7 +1001,7 @@ class ScanService : Service() {
             .setGroup("siren-" + DeepLink.Device(d.key).encode())
             .setAutoCancel(true)
         AlertNotify.alert(
-            this, if (sig.id == EvilTwin.SIGNATURE.id) AlertNotify.Kind.FAKE_WIFI else AlertNotify.forCategory(sig.category), ALERT_ID, n,
+            this, if (sig.id == EvilTwin.SIGNATURE.id) AlertNotify.Kind.FAKE_WIFI else AlertNotify.forCategory(sig.category), ALERT_ID, n, deviceKey = d.key,
         )
     }
 

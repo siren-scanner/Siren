@@ -48,10 +48,19 @@ object AlertNotify {
     fun soundOn(context: Context, kind: Kind): Boolean { migrate(context); return sp(context).getBoolean(soundKey(kind), true) }
     fun setSound(context: Context, kind: Kind, on: Boolean) { migrate(context); sp(context).edit().putBoolean(soundKey(kind), on).apply() }
 
-    /** Plays [kind]'s sound and posts [builder] as notification [id], each only if switched on. */
-    fun alert(context: Context, kind: Kind, id: Int, builder: NotificationCompat.Builder) {
-        val sound = soundOn(context, kind)
+    /**
+     * Plays [kind]'s sound and posts [builder] as notification [id], each only if switched on.
+     * [deviceKey] identifies what it's about, for "Mute this". While snoozed (Snooze) there's no
+     * sound or voice and the notification shows quietly; a muted device doesn't alert at all.
+     */
+    fun alert(context: Context, kind: Kind, id: Int, builder: NotificationCompat.Builder, deviceKey: String? = null) {
+        if (Snooze.deviceMuted(deviceKey)) return
+        val snoozed = Snooze.active(context)
+        val sound = soundOn(context, kind) && !snoozed
         if (sound) AlertSound.play(context, kind.tone)
+        if (snoozed) builder.setSilent(true)
+        builder.addAction(0, "Snooze all ${Snooze.minutesSetting(context)} min", AlertActionReceiver.snoozeIntent(context, id))
+        if (deviceKey != null) builder.addAction(0, "Mute this 30 min", AlertActionReceiver.muteIntent(context, deviceKey, id))
         val n = builder.build()
         if (sound && Prefs(context).speakAlerts) {
             n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.let { Speaker.say(context, Speaker.spoken(it.toString())) }

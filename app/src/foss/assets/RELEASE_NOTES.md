@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.21 · Nov 30, 2026
+- Cameras ahead of time (Settings > Storage): download every plate reader, speed and red-light camera within 10-200 km now, so they're on the map and warn you even with no signal; refreshed weekly on Wi-Fi, with progress and storage size shown. Plate readers come from DeFlock's files (no location is sent); speed and red-light cameras from OpenStreetMap, which only learns the area rounded to about 10 km. The classic map now draws only the cameras near the view.
+
 ## 1.1.20 · Nov 30, 2026
 - Better pinpointing of parked devices: readings are grouped by spot, the device's power is kept to what real radios do, and the circle now shows where it's likely to be (8 in 10). Along one straight road, where the side can't be told, the circle covers both sides instead of guessing one. The pin moves to the estimate only once it's within about 35 m; otherwise it stays where the device was strongest and the circle shows the area.
 

@@ -91,7 +91,7 @@ object KnownCameras {
     suspend fun refreshAround(context: Context, lat: Double, lon: Double) = mutex.withLock {
         if (!loaded) load(context)
         val now = System.currentTimeMillis()
-        val covered = areas.any {
+        val covered = CameraBulk.covers(context, lat, lon, now) || areas.any {
             now - it.fetchedAt < MAX_AGE_MS && Odometer.distanceM(it.lat, it.lon, lat, lon) < COVERED_M
         }
         if (covered || now < nextAttemptAt) return@withLock
@@ -122,15 +122,16 @@ object KnownCameras {
 
     internal fun roundForQuery(deg: Double) = Math.round(deg * 10) / 10.0
 
-    private fun fetch(url: String, lat: Double, lon: Double): List<Camera> {
-        val query = overpassQuery(lat, lon)
+    private fun fetch(url: String, lat: Double, lon: Double): List<Camera> = fetchQuery(url, overpassQuery(lat, lon))
+
+    private fun fetchQuery(url: String, query: String, readTimeoutMs: Int = 90_000): List<Camera> {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "POST"
             conn.connectTimeout = 15_000
             // Move on from a stuck server sooner (the query itself asks the server for at most 25 s).
             // The main server queues requests when busy; a small query took 38 s on a busy morning.
-            conn.readTimeout = 90_000
+            conn.readTimeout = readTimeoutMs
             conn.doOutput = true
             // The servers' usage policy asks for an app name with a way to reach the project.
             conn.setRequestProperty("User-Agent", "Siren/${BuildConfig.VERSION_NAME} (Android; +${BuildConfig.REPO_URL})")
@@ -156,6 +157,41 @@ object KnownCameras {
             "node(r.rules:\"device\")->.devices;" +
             "(.cams;.devices;.rules;);out;"
     }
+
+    /** Speed and red-light cameras only (plate readers come from DeFlock's files), for the pre-download. */
+    internal fun speedQuery(lat: Double, lon: Double, radiusM: Int): String {
+        val around = "(around:$radiusM,$lat,$lon)"
+        return "[out:json][timeout:120];" +
+            "node[\"highway\"=\"speed_camera\"]$around->.cams;" +
+            "rel[\"type\"=\"enforcement\"][\"enforcement\"~\"^(maxspeed|average_speed|traffic_signals)$\"]$around->.rules;" +
+            "node(r.rules:\"device\")->.devices;" +
+            "(.cams;.devices;.rules;);out;"
+    }
+
+    /** Speed and red-light cameras within [radiusM] of a rounded point; null when every server failed. */
+    internal fun fetchSpeedAround(lat: Double, lon: Double, radiusM: Int): List<Camera>? {
+        val query = speedQuery(roundForQuery(lat), roundForQuery(lon), radiusM)
+        return OVERPASS_URLS.firstNotNullOfOrNull { url ->
+            runCatching { fetchQuery(url, query, readTimeoutMs = 150_000) }
+                .onFailure { AppLog.w("Speed camera download from $url failed", it) }.getOrNull()
+        }
+    }
+
+    /**
+     * The pre-download's result: every camera of [kinds] within [radiusM] of the point is replaced by
+     * [fresh] (so ones taken off the map disappear), others are kept. Saves the cache.
+     */
+    suspend fun replaceWithin(context: Context, lat: Double, lon: Double, radiusM: Double, kinds: Set<CameraKind>, fresh: List<Camera>) = mutex.withLock {
+        if (!loaded) load(context)
+        val kept = _cameras.value.filterNot { it.kind in kinds && Odometer.distanceM(lat, lon, it.lat, it.lon) <= radiusM }
+        val merged = (kept.associateBy { it.id } + fresh.associateBy { it.id }).values.toList()
+        _cameras.value = merged
+        save(context)
+        AppLog.i("Pre-downloaded cameras: ${fresh.size} (${merged.size} cached)")
+    }
+
+    /** Size of the camera cache on the phone. */
+    fun cacheBytes(context: Context) = file(context).let { if (it.exists()) it.length() else 0L }
 
     fun parseOverpass(json: JSONObject): List<Camera> {
         val elements = json.optJSONArray("elements") ?: return emptyList()

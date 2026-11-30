@@ -1372,11 +1372,21 @@ private class PoliceLayer {
 /** Draws known cameras: a translucent cone for each direction they face, and a pin. */
 private class CameraLayer {
     private var shown: List<Camera>? = null
+    private var source: List<Camera>? = null
+    private var shownBox: org.osmdroid.util.BoundingBox? = null
     private var shownZoom = -1
     private val overlays = mutableListOf<Overlay>()
 
-    fun update(map: MapView, cameras: List<Camera>, zoom: Int) {
-        if (cameras === shown && zoom == shownZoom) return
+    fun update(map: MapView, all: List<Camera>, zoom: Int) {
+        // With a big pre-download there can be tens of thousands: draw only those near the view
+        // (nearest first, at most MAX_SHOWN), again once the map has moved out of that area.
+        val center = map.mapCenter
+        if (all === source && zoom == shownZoom && shownBox?.contains(center.latitude, center.longitude) == true) return
+        val box = map.boundingBox.increaseByScale(2f)
+        val cameras = all.asSequence().filter { box.contains(it.lat, it.lon) }
+            .sortedBy { Odometer.distanceM(center.latitude, center.longitude, it.lat, it.lon) }.take(MAX_SHOWN).toList()
+        source = all
+        shownBox = map.boundingBox.increaseByScale(1.5f)
         shown = cameras
         shownZoom = zoom
         // Long enough to poke out from under the icon at any zoom, but at least the real reading range.
@@ -1435,6 +1445,8 @@ private class CameraLayer {
     }
 
     companion object {
+        /** Markers drawn at once; with a big pre-download, the nearest ones to the view. */
+        private const val MAX_SHOWN = 400
         /** Roughly how far a plate reader reads. */
         private const val CONE_MIN_LENGTH_M = 70.0
         private const val CONE_PIXELS = 90.0

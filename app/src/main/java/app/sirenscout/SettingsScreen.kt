@@ -682,6 +682,65 @@ private fun AutoOffWarning() {
     }
 }
 
+/** Cameras ahead of time: download every camera within a radius, kept offline (after RF Sentinel). */
+@Composable
+private fun CameraBulkSection() {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val state by CameraBulk.state.collectAsStateWithLifecycle()
+    var km by remember { mutableStateOf(CameraBulk.radiusKm(context).toFloat()) }
+    var bytes by remember(state) { mutableStateOf(KnownCameras.cacheBytes(context)) }
+    val miles = usesMiles()
+    Text("Cameras ahead of time", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Downloads every plate reader, speed and red-light camera within this distance now, so they're on the map and warn you " +
+            "even with no signal. Refreshed weekly on Wi-Fi. Plate readers come from DeFlock's files (no location is sent); speed " +
+            "and red-light cameras from OpenStreetMap, which only learns the area rounded to about 10 km.",
+        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+    )
+    Text("Within ${if (miles) "${(km / 1.609f).roundToInt()} mi" else "${km.roundToInt()} km"} of where you are")
+    Slider(
+        value = km, onValueChange = { km = it }, valueRange = CameraBulk.RADIUS_KM.first.toFloat()..CameraBulk.RADIUS_KM.last.toFloat(),
+        onValueChangeFinished = { CameraBulk.setRadiusKm(context, km.roundToInt()) },
+    )
+    when (val s = state) {
+        is CameraBulk.State.Working -> {
+            Text(s.step, style = MaterialTheme.typography.bodySmall)
+            androidx.compose.material3.LinearProgressIndicator(progress = { s.fraction }, modifier = Modifier.fillMaxWidth())
+        }
+        is CameraBulk.State.Failed -> Text("Download failed: ${s.reason}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300))
+        is CameraBulk.State.Done -> Text(
+            "${s.cameras} cameras downloaded" + if (s.speedSkipped) " (speed cameras skipped - the server was busy; next refresh)" else "",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        CameraBulk.State.Idle -> CameraBulk.lastAt(context).takeIf { it > 0 }?.let {
+            Text(
+                "${CameraBulk.lastCount(context)} cameras, last downloaded " +
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+    Text("Camera storage: ${"%.1f".format(java.util.Locale.US, bytes / 1_000_000.0)} MB", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+    OutlinedButton(
+        enabled = state !is CameraBulk.State.Working,
+        onClick = {
+            val loc = runCatching {
+                val lm = context.getSystemService(android.location.LocationManager::class.java)
+                @Suppress("MissingPermission")
+                listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER)
+                    .mapNotNull { lm?.getLastKnownLocation(it) }.maxByOrNull { it.time }
+            }.getOrNull()
+            if (loc == null) CameraBulk.state.value = CameraBulk.State.Failed("no location yet - press Start for a moment first")
+            else scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                CameraBulk.setRadiusKm(context, km.roundToInt())
+                CameraBulk.download(context, loc.latitude, loc.longitude, km.roundToInt())
+                bytes = KnownCameras.cacheBytes(context)
+            }
+        },
+    ) { Text("Download around me now") }
+}
+
 /** Start in the car: pick the car's Bluetooth; scanning starts when it connects (after RF Sentinel). */
 @Composable
 private fun CarStartSettings() {
@@ -864,6 +923,8 @@ private fun PoliceDataSettings() {
 private fun StorageSettings() {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    CameraBulkSection()
+    HorizontalDivider()
     var limit by remember { mutableStateOf(Prefs(context).mapCacheMb) }
     var refresh by remember { mutableStateOf(0) }
     var mapBytes by remember { mutableStateOf(-1L) }

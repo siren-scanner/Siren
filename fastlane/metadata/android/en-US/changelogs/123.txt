@@ -1,0 +1,2 @@
+- Cameras ahead of time (Settings > Storage): download every plate reader, speed and red-light camera within 10-200 km now, so they're on the map and warn you even with no signal; refreshed weekly on Wi-Fi, with progress and storage size shown. Plate readers come from DeFlock's files (no location is sent); speed and red-light cameras from OpenStreetMap, which only learns the area rounded to about 10 km. The classic map now draws only the cameras near the view.
+- Better pinpoi

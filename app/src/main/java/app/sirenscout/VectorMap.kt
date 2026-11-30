@@ -610,7 +610,9 @@ private class VectorHolder(private val context: android.content.Context, private
                 )
                 addStringProperty("source", cam.source)
             }
-            if (zoom >= 12) for (v in cam.views) {
+            // Cones only near the view: a big pre-download can hold tens of thousands of cameras.
+            if (zoom >= 12 &&
+                Odometer.distanceM(lat, map?.cameraPosition?.target?.longitude ?: cam.lon, cam.lat, cam.lon) < 60_000) for (v in cam.views) {
                 val start = v.bearing - v.width / 2
                 val steps = (v.width / 5).roundToInt().coerceAtLeast(2)
                 val ring = buildList {

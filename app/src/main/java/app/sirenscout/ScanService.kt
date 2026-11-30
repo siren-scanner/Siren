@@ -906,6 +906,7 @@ class ScanService : Service() {
             val ahead = loc.takeIf { it.hasBearing() && it.speed >= LOOKAHEAD_MIN_SPEED_MPS }
                 ?.let { pointAhead(it.latitude, it.longitude, it.bearing, LOOKAHEAD_M) }
             scope.launch(Dispatchers.IO) {
+                CameraBulk.maybeRefresh(this@ScanService) // weekly, on Wi-Fi, if a radius was downloaded
                 KnownCameras.refreshAround(this@ScanService, loc.latitude, loc.longitude)
                 ahead?.let { (lat, lon) -> KnownCameras.refreshAround(this@ScanService, lat, lon) }
             }

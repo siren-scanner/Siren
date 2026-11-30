@@ -186,4 +186,28 @@ class RfSentinelIdeasTest {
         assertEquals(Bubble.Level.FLAGGED, Bubble.level(Threat(true, 30, 2, 0, null)))
         assertEquals(Bubble.Level.ALERT, Bubble.level(Threat(true, 30, 2, 1, "Police equipment")))
     }
+
+    @Test
+    fun `camera pre-download - DeFlock files for a radius, read one camera at a time`() {
+        val index = CameraBulk.parseIndex(
+            """{"regions":["20/-100","40/-100","20/-80","-20/40"],"tile_url":"https://example.invalid/regions/{lat}/{lon}.json?v=1","tile_size_degrees":20}""",
+        )
+        // A made-up point near 30N 90W with 200 km: inside the 20/-100 file (20-40N, 100-80W) only.
+        assertEquals(listOf("20/-100"), CameraBulk.tilesFor(index, CameraBulk.box(30.0, -90.0, 200_000.0)))
+        // Near 40N 80W it touches four files' corners; only the ones that exist are asked for.
+        assertEquals(setOf("20/-100", "40/-100", "20/-80"), CameraBulk.tilesFor(index, CameraBulk.box(40.0, -80.0, 50_000.0)).toSet())
+        assertEquals("https://example.invalid/regions/20/-100.json?v=1", CameraBulk.tileUrl(index, "20/-100"))
+
+        // Objects one at a time, with braces and escaped quotes inside strings.
+        val file = """[{"id":1,"lat":10.0,"lon":20.0,"tags":{"surveillance:type":"ALPR","operator":"Made-up {PD} \"North\"","camera:direction":"90"}},
+            {"id":2,"lat":10.1,"lon":20.1,"tags":{"manufacturer":"Flock Safety"}}]"""
+        val seen = ArrayList<String>()
+        CameraBulk.eachObject(java.io.StringReader(file)) { seen += it }
+        assertEquals(2, seen.size)
+        val cam = CameraBulk.parseCamera(seen[0])!!
+        assertEquals(1L, cam.id); assertEquals(CameraKind.PLATE_READER, cam.kind)
+        assertEquals("Made-up {PD} \"North\"", cam.operator)
+        assertEquals(90f, cam.views.first().bearing, 0.1f)
+        assertEquals(CameraKind.PLATE_READER, CameraBulk.parseCamera(seen[1])!!.kind) // every DeFlock entry is a plate reader
+    }
 }

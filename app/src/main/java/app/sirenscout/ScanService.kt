@@ -156,6 +156,10 @@ class ScanService : Service() {
         startWifi()
         startRf()
         startAircraft()
+        if (prefs.airDrones && prefs.airNan && NanRemoteId.supported(this)) {
+            nan = NanRemoteId(this) { transmitter, element -> onRemoteId(transmitter, NAN_RSSI) { RemoteId.fromWifiElement(element, it) } }
+                .also { it.start() }
+        }
         scope.launch {
             while (isActive) {
                 delay(30_000)
@@ -217,6 +221,9 @@ class ScanService : Service() {
     }.onFailure { AppLog.w("startForeground refused (location=$withLocation): ${it.javaClass.simpleName}") }.isSuccess
 
     override fun onDestroy() {
+        runCatching { nan?.stop() }
+        nan = null
+        NanRemoteId.lastStatus = "off"
         runCatching { SdrDriver.stop() }
         runCatching { drive?.finish() }
         drive = null
@@ -823,6 +830,7 @@ class ScanService : Service() {
 
     /** This session's route, when recording drives is on. */
     private var drive: Traces.Recorder? = null
+    private var nan: NanRemoteId? = null
 
     private val locationListener = LocationListener { loc ->
         if (loc.provider == LocationManager.GPS_PROVIDER) {
@@ -1091,6 +1099,8 @@ class ScanService : Service() {
     companion object {
         const val ACTION_STOP = "app.sirenscout.STOP"
         const val ACTION_UPGRADE_LOCATION = "app.sirenscout.UPGRADE_LOCATION"
+        /** Wi-Fi Aware gives no signal strength: a nominal one, so the drone counts as nearby. */
+        private const val NAN_RSSI = -75
 
         /** False while running without location (started from the background); MainActivity upgrades it. */
         @Volatile var withLocation = true

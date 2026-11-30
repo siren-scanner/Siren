@@ -273,6 +273,11 @@ class Prefs(context: Context) {
 
     // Drones and police aircraft (AirWatch).
     /** Drones' Remote ID broadcasts, heard directly. */
+    /** Also listen for drone Remote ID over Wi-Fi Aware (off until turned on). */
+    var airNan: Boolean
+        get() = sp.getBoolean("air_nan", false)
+        set(v) = sp.edit().putBoolean("air_nan", v).apply()
+
     var airDrones: Boolean
         get() = sp.getBoolean("air_drones", true)
         set(v) = sp.edit().putBoolean("air_drones", v).apply()

@@ -536,6 +536,25 @@ private fun AirSettings() {
             "Siren listens for it while scanning - no internet needed. Alerts once per drone, then again after 30 minutes.",
         drones,
     ) { drones = it; prefs.airDrones = it }
+    if (drones) {
+        var nanOn by remember { mutableStateOf(prefs.airNan) }
+        val nanOk = remember { NanRemoteId.supported(context) }
+        val askNearby = androidx.activity.compose.rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+        ) { granted -> if (!granted) { nanOn = false; prefs.airNan = false } }
+        SettingRow(
+            "Also listen over Wi-Fi Aware",
+            if (nanOk) "Many newer drones (DJI, most EU models) send Remote ID over Wi-Fi Aware, which ordinary Wi-Fi scanning can't hear. " +
+                "Listen only - nothing is sent. Starts with the next scan." + (if (nanOn) " Now: ${NanRemoteId.lastStatus}." else "")
+            else "This phone doesn't support Wi-Fi Aware.",
+            nanOn && nanOk, enabled = nanOk,
+        ) {
+            nanOn = it; prefs.airNan = it
+            if (it && android.os.Build.VERSION.SDK_INT >= 33 &&
+                androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.NEARBY_WIFI_DEVICES) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) askNearby.launch(android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        }
+    }
     HorizontalDivider()
     SettingRow(
         "Police aircraft (online)",

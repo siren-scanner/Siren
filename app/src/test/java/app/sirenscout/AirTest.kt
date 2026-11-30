@@ -154,4 +154,16 @@ class AirTest {
         assertTrue(reg.values.count { !it.police } > 500)
         assertTrue(reg.values.none { !it.police && it.owner.contains("University", ignoreCase = true) })
     }
+
+    @Test
+    fun `a Wi-Fi Aware discovery decodes like a Wi-Fi beacon (after RF Sentinel's NanRemoteId)`() {
+        // Service info = counter + message pack, as a drone sends it over Wi-Fi Aware.
+        val info = byteArrayOf(9) + byteArrayOf(0xF2.toByte(), 25, 2) + basicId("NAN42") + location(40.5, -99.5, 30.0, 2.0, 45)
+        val d = RemoteId.fromWifiElement(NanRemoteId.element(info))!!
+        assertEquals("NAN42", d.id)
+        assertEquals(40.5, d.lat!!, 1e-6)
+        // A stable made-up address per peer, locally administered.
+        assertEquals(NanRemoteId.madeUpAddress(0x01020304), NanRemoteId.madeUpAddress(0x01020304))
+        assertEquals("0E:4E:01:02:03:04", NanRemoteId.madeUpAddress(0x01020304))
+    }
 }

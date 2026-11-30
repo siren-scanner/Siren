@@ -169,6 +169,12 @@ object AiGuesser {
                 delay(2_000)
                 continue
             }
+            // Nothing new turns up while scanning is stopped; don't keep the model busy.
+            if (!Detections.status.value.running) {
+                activity.value = "Paused - starts again when scanning does"
+                delay(5_000)
+                continue
+            }
             val s = AiEngine.status(context)
             status.value = s
             if (s != AiStatus.Ready) {

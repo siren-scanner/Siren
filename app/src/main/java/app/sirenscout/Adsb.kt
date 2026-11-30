@@ -15,6 +15,13 @@ object Adsb {
     private const val RADIUS_NM = 30
     private const val API = "https://api.adsb.lol/v2/point"
 
+    /** Every [normalMs] normally; while the feed keeps failing, wait longer (up to 5 min) between tries. */
+    fun retryDelayMs(failures: Int, normalMs: Long) = when {
+        failures < 3 -> normalMs
+        failures < 6 -> 2 * 60_000L
+        else -> 5 * 60_000L
+    }
+
     /** [police]: registered to a law-enforcement agency. Otherwise a city, county or state government owns it. */
     data class Registration(val tail: String, val owner: String, val model: String, val police: Boolean = true)
 

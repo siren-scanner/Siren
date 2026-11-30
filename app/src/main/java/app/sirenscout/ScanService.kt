@@ -891,6 +891,8 @@ class ScanService : Service() {
         AirWatch.onRemoteId(transmitter, rssi, parse, me?.latitude, me?.longitude)?.let { notifyAir(it) }
     }
 
+    private var aircraftFailures = 0
+
     /** Asks the ADS-B feed for law-enforcement aircraft around you every so often, while that's on. */
     private fun startAircraft() = scope.launch(Dispatchers.IO) {
         while (isActive) {
@@ -905,6 +907,7 @@ class ScanService : Service() {
                     withTimeout(60_000) { runInterruptible { Adsb.fetch(this@ScanService, me.latitude, me.longitude) } }
                 }
                     .onSuccess { found ->
+                        aircraftFailures = 0
                         val police = found.count { it.second?.police == true }
                         val possible = found.count { it.second?.police == false }
                         AirWatch.feedStatus.value = "Checked at $clock: ${found.size} aircraft within about 35 mi - $police law enforcement, $possible government (possible police / first responder)."
@@ -912,11 +915,14 @@ class ScanService : Service() {
                             .forEach { withContext(Dispatchers.Main) { notifyAir(it) } }
                     }
                     .onFailure {
-                        AirWatch.feedStatus.value = "Couldn't reach the aircraft feed at $clock (${it.javaClass.simpleName}). Is mobile data on?"
-                        AppLog.w("Police aircraft feed: ${it.javaClass.simpleName}")
+                        aircraftFailures++
+                        val why = it.message?.takeIf { m -> m.isNotBlank() }?.let { m -> "${it.javaClass.simpleName}: $m" } ?: it.javaClass.simpleName
+                        AirWatch.feedStatus.value = "Couldn't reach the aircraft feed at $clock ($why). Is mobile data on?"
+                        // Every failure while it's down is the same news: log the first and then every tenth.
+                        if (aircraftFailures == 1 || aircraftFailures % 10 == 0) AppLog.w("Police aircraft feed ($aircraftFailures in a row): $why")
                     }
             }
-            delay(AIRCRAFT_POLL_MS)
+            delay(Adsb.retryDelayMs(aircraftFailures, AIRCRAFT_POLL_MS))
         }
     }
 

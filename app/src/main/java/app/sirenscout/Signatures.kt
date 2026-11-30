@@ -166,10 +166,18 @@ object Signatures {
             confidence = Confidence.LOW,
             sources = setOf(Source.WIFI),
             ouis = listOf("00:30:44", "00:E0:1C"),
-            names = names("^IBR[0-9]{3,4}", "^R(500|920|980|1900|2100)\\b", "^cradlepoint"),
+            // Cradlepoints are everywhere (Tesla Superchargers, storage units, kiosks, signs), so the
+            // address alone isn't enough: the network name must look like a vehicle too - a vehicle
+            // model's factory name or an agency's unit name.
+            names = names(
+                "^IBR[0-9]{3,4}", "^R(500|920|980|1900|2100)\\b", "^cradlepoint",
+                "\\b(unit|engine|eng|medic|ladder|truck|rescue|squad|ambulance|ems|fire|patrol|sheriff|police|pd|so|deputy|trooper|battalion|chief|brush|tanker|tower|k9|car|cruiser|mdt|mobile)\\s*[-_#]?\\s*\\d",
+                "\\b(sheriff|police|patrol|ambulance|fire\\s*dept|ems|medic)\\b",
+            ),
+            needNameAndId = true,
             note = "Common in police, fire and EMS vehicles, but also buses and businesses.",
             // Default names of Cradlepoint's branch, home and IoT models: shops, ATMs, signs and kiosks.
-            notNames = names("^(E\\d{2,4}|AER\\d{3,4}|AP\\d{2}|CBA\\d{3}|L950|W\\d{4}|S7\\d\\d|MBR\\d{3,4}|CR\\d{4}|ARC\\b)"),
+            notNames = names("^(E\\d{2,4}|AER\\d{3,4}|AP\\d{2}|CBA\\d{3}|L950|W\\d{4}|S7\\d\\d|MBR\\d{3,4}|CR\\d{4}|ARC\\b)", "tesla", "^TL_SDC"),
         ),
         Signature(
             id = "sierra-airlink",
@@ -343,7 +351,10 @@ object Signatures {
                 val nameHit = name != null && sig.names.any { it.containsMatchIn(name) }
                 val idHit = sig.ouis.any { ouiMatches(source, address, it) } || manufacturerIds.any { it in sig.manufacturerIds } ||
                     serviceUuids.any { it in sig.serviceUuids }
-                if (nameHit && idHit) return sig to "Name \u201c$name\u201d is a factory serial number, with ${sig.label.substringBefore(" (")}'s Bluetooth ID"
+                val oui = sig.ouis.firstOrNull { ouiMatches(source, address, it) }
+                if (nameHit && idHit) return sig to if (oui != null) "Name \u201c$name\u201d looks like a vehicle's, and the address starts with $oui" +
+                    (DeviceGuesser.ouiVendor(oui)?.let { ", registered to $it" } ?: "")
+                else "Name \u201c$name\u201d is a factory serial number, with ${sig.label.substringBefore(" (")}'s Bluetooth ID"
                 continue
             }
             sig.ouis.firstOrNull { ouiMatches(source, address, it) }?.let { oui ->

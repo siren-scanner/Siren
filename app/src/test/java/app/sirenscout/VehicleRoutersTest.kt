@@ -18,7 +18,17 @@ class VehicleRoutersTest {
         assertEquals("cradlepoint", Signatures.match(Source.WIFI, bssid, "IBR900-21e")?.id)
         assertEquals("cradlepoint", Signatures.match(Source.WIFI, bssid, "R1900-5g1")?.id)
         assertEquals("cradlepoint", Signatures.match(Source.WIFI, bssid, "Unit 12")?.id)   // custom name: still a maybe
-        assertEquals("cradlepoint", Signatures.match(Source.WIFI, bssid, null)?.id)
+        // A Cradlepoint on its own is no longer enough: it's in Superchargers, storage units, kiosks.
+        assertNull(Signatures.match(Source.WIFI, bssid, null))
+        assertNull(Signatures.match(Source.WIFI, bssid, "TeslaWiFi_Mercury"))
+        assertNull(Signatures.match(Source.WIFI, bssid, "TL_SDC_private"))
+        assertNull(Signatures.match(Source.WIFI, bssid, "The Storage Center"))
+        assertNull(Signatures.match(Source.WIFI, bssid, "ecoATM"))
+        assertEquals("cradlepoint", Signatures.match(Source.WIFI, bssid, "Engine 3")?.id)
+        assertEquals("cradlepoint", Signatures.match(Source.WIFI, bssid, "Unit225_5G")?.id)
+        assertEquals("cradlepoint", Signatures.match(Source.WIFI, bssid, "Sheriff 14")?.id)
+        // A vehicle-looking name without Cradlepoint's address isn't one either.
+        assertNull(Signatures.match(Source.WIFI, "12:34:56:78:9a:bc", "Unit 12")?.takeIf { it.id == "cradlepoint" })
         assertEquals("business router", DeviceGuesser.wifi(bssid, "E300-a1b")?.substringAfter(" · "))
     }
 

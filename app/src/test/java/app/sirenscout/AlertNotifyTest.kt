@@ -39,4 +39,12 @@ class AlertNotifyTest {
         val none = AlertNotify.migratedValues({ _, d -> d }) { true }
         assertEquals(true, none["notify_surveillance"]); assertEquals(true, none["alert_sound_surveillance"])
     }
+
+    @Test
+    fun `the aircraft feed is asked less often while it keeps failing`() {
+        assertEquals(30_000L, Adsb.retryDelayMs(0, 30_000L))
+        assertEquals(30_000L, Adsb.retryDelayMs(2, 30_000L))
+        assertEquals(120_000L, Adsb.retryDelayMs(3, 30_000L))
+        assertEquals(300_000L, Adsb.retryDelayMs(50, 30_000L))
+    }
 }

@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.11 · Nov 30, 2026
+- Fewer false matches: a Cradlepoint router now needs a vehicle-looking network name too (Unit 12, Engine 3, its factory vehicle-model name) - routers at Tesla Superchargers, storage units, kiosks and signs stay out of Matches. Known cameras download again when the map-data server is busy (waits up to 90 s and names the app as the server asks). The police aircraft feed backs off while it is down and the log says why; the on-device AI pauses while scanning is stopped.
+
 ## 1.1.10 · Nov 29, 2026
 - Alerts: every kind of alert now has its own Sound and Notify switch, side by side in Settings > Alerts; with both off it makes no sound and no notification (it still shows in the lists). Flock and other plate readers are one kind, whether Siren hears one nearby or it is on the map ahead - before, a Flock battery heard nearby followed different switches than plate readers on the map. Your old settings carry over, and if any switch that covered Flock was off, Flock starts off.
 

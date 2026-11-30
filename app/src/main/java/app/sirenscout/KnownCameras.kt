@@ -129,9 +129,11 @@ object KnownCameras {
             conn.requestMethod = "POST"
             conn.connectTimeout = 15_000
             // Move on from a stuck server sooner (the query itself asks the server for at most 25 s).
-            conn.readTimeout = 30_000
+            // The main server queues requests when busy; a small query took 38 s on a busy morning.
+            conn.readTimeout = 90_000
             conn.doOutput = true
-            conn.setRequestProperty("User-Agent", "SirenScout/0.1 (Android)")
+            // The servers' usage policy asks for an app name with a way to reach the project.
+            conn.setRequestProperty("User-Agent", "Siren/${BuildConfig.VERSION_NAME} (Android; +${BuildConfig.REPO_URL})")
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
             conn.outputStream.use { it.write("data=${URLEncoder.encode(query, "UTF-8")}".toByteArray()) }
             if (conn.responseCode != 200) throw IllegalStateException("Overpass HTTP ${conn.responseCode}")

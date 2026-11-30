@@ -1,2 +1,3 @@
+- Watch this place: tap any new, back or gone device in its list to open that device's details.
 - Filter the map (Map > Layers > Show on the map): turn off any of devices, plate readers (Flock and others), speed and red-light cameras, traffic-stop and crash hotspots, live police calls, or drones and aircraft - e.g. hide the plate readers to see the hotspots under them. Remembered; alerts aren't affected.
-- Cameras ahead of time (Settings > Storage): download every plate reader, speed and red-light camera within 10-200 km now, so they're on the map and warn you even with
+- Cameras ahead of time (Settings > Storage): download every plate reade

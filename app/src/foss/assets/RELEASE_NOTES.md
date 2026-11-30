@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.23 · Nov 30, 2026
+- Watch this place: tap any new, back or gone device in its list to open that device's details.
+
 ## 1.1.22 · Nov 30, 2026
 - Filter the map (Map > Layers > Show on the map): turn off any of devices, plate readers (Flock and others), speed and red-light cameras, traffic-stop and crash hotspots, live police calls, or drones and aircraft - e.g. hide the plate readers to see the hotspots under them. Remembered; alerts aren't affected.
 

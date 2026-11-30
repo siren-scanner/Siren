@@ -1434,22 +1434,34 @@ private fun PlaceWatchSection() {
         title = { Text("Watching this place") },
         text = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                item { Text("Since ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(s.startedAt)}. Leave the phone here; anything that shows up after the first 5 minutes is new.", style = MaterialTheme.typography.bodySmall) }
+                item { Text("Since ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(s.startedAt)}. Leave the phone here; anything that shows up after the first 5 minutes is new. Tap one for its details.", style = MaterialTheme.typography.bodySmall) }
                 item { Text("New (${s.new.size})", fontWeight = FontWeight.Bold) }
                 items(s.new.values.sortedByDescending { it.firstSeen }) { n ->
-                    Text("${n.title} · ${n.source.label} · first ${ago(now, n.firstSeen)}, last ${ago(now, n.lastSeen)}", style = MaterialTheme.typography.bodySmall)
+                    PlaceWatchRow(n.title, "${n.source.label} · first ${ago(now, n.firstSeen)}, last ${ago(now, n.lastSeen)}") { open = false; DeepLink.pending.value = DeepLink.Device(n.key) }
                 }
                 item { Text("Back after leaving (${s.back.size})", fontWeight = FontWeight.Bold) }
                 items(s.back.keys.mapNotNull { s.baseline[it] }) { b ->
-                    Text("${b.title} · ${b.source.label} · back ${ago(now, s.back.getValue(b.fingerprint))}", style = MaterialTheme.typography.bodySmall)
+                    PlaceWatchRow(b.title, "${b.source.label} · back ${ago(now, s.back.getValue(b.fingerprint))}") { open = false; DeepLink.pending.value = DeepLink.Device(b.key) }
                 }
                 item { Text("Gone (${gone.size})", fontWeight = FontWeight.Bold) }
-                items(gone) { g -> Text("${g.title} · ${g.source.label} · last ${ago(now, g.lastSeen)}", style = MaterialTheme.typography.bodySmall) }
+                items(gone) { g -> PlaceWatchRow(g.title, "${g.source.label} · last ${ago(now, g.lastSeen)}") { open = false; DeepLink.pending.value = DeepLink.Device(g.key) } }
             }
         },
         confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
         dismissButton = { TextButton(onClick = { PlaceWatch.stop(); open = false }) { Text("Stop watching") } },
     )
+}
+
+/** One device in the Watch this place list: tap for its details page. */
+@Composable
+private fun PlaceWatchRow(title: String, detail: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        }
+        Text("\u203A", style = MaterialTheme.typography.titleLarge, color = Color.Gray)
+    }
 }
 
 /** Marked moments, newest first: tap one to open the log at that moment. */

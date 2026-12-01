@@ -13,3 +13,6 @@ local.properties
 *.keystore
 keystore.properties
 *-keystore.properties
+
+# Local working notes for Claude (paths, rules) - never published
+/CLAUDE.md

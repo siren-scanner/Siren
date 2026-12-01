@@ -47,11 +47,29 @@ class AiPromptsTest {
     }
 
     @Test
-    fun `summary facts only list flagged gear, oldest first`() {
-        val facts = AiPrompts.historyFacts(listOf(d("x", "axon", first = at(16, 0)), d("LE-Speaker", null), d(null, "flock", first = at(9, 5))), zone)
-        assertEquals(2, facts.size)
-        assertTrue(facts[0].contains("Flock"))
-        assertTrue(facts[1].contains("Axon"))
+    fun `summary counts devices once and never lists them`() {
+        val axon = d("x", "axon", id = "4A:00:00:00:00:01", first = at(16, 0))
+        val t = AiPrompts.tally(
+            listOf(
+                axon, axon.copy(firstSeen = at(16, 5)),                    // same device twice: counts once
+                d(null, "motorola-solutions", id = "4A:00:00:00:00:02"),  // low-confidence police
+                d(null, "flock", id = "4A:00:00:00:00:03"),
+                d(null, "camera-glasses", id = "4A:00:00:00:00:04"),
+                d(null, "tracker-apple", id = "4A:00:00:00:00:05"),              // tracker passing by: not an alert
+                d("LE-Speaker", null, id = "4A:00:00:00:00:06"),
+            ),
+            from = at(15, 0), to = at(15, 45),
+        )
+        assertEquals(2, t.police)
+        assertEquals(1, t.policeSure)
+        assertEquals(2, t.otherAlerts)
+        assertEquals(1, t.ordinary)
+        assertEquals(45, t.minutes)
+        val prompt = AiPrompts.historySummary(t, "this drive")
+        assertTrue(prompt.contains("Police equipment: 2 (1 fairly certain, 1 only possible)"))
+        assertTrue(prompt.contains("this drive"))
+        assertFalse(prompt.contains("4A:00")) // no addresses or names handed to the model
+        assertFalse(prompt.contains("LE-Speaker"))
     }
 
     @Test

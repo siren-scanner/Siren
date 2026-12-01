@@ -120,7 +120,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                 delay(1_500) // the scanner saves its last History rows as it stops
                 val flagged = History.between(ctx, from, to)
                 val ordinary = Detections.items.value.values.filter { it.signature == null && it.lastSeen >= from }
-                historySummaryPrompt(ctx, (flagged + ordinary).takeIf { it.isNotEmpty() } ?: emptyList(), from, to)
+                historySummaryPrompt(ctx, flagged + ordinary, from, to, scope = "this drive")
             }
         }
         val now by produceState(System.currentTimeMillis()) {

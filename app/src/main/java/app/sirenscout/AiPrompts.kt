@@ -13,8 +13,6 @@ import java.util.Locale
  */
 object AiPrompts {
     private val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
-    private val clock = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
-    private val dayClock = DateTimeFormatter.ofPattern("EEE MMM d, h:mm a", Locale.US)
 
     private fun local(ms: Long, zone: ZoneId) = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zone)
 
@@ -81,33 +79,73 @@ object AiPrompts {
 
     // --- 2. Summary of what History shows ---
 
-    /** One fact line per flagged encounter (oldest first), worked out by Siren; the model only words them. */
-    fun historyFacts(items: List<Detection>, zone: ZoneId = ZoneId.systemDefault(), limit: Int = 30): List<String> {
-        val flagged = items.filter { it.signature != null }.sortedBy { it.firstSeen }
-        return flagged.take(limit).map { d ->
-            val s = d.signature!!
-            val span = local(d.firstSeen, zone).format(dayClock) +
-                (if (d.lastSeen - d.firstSeen > 60_000) " to " + local(d.lastSeen, zone).format(clock) else "")
-            listOfNotNull(
-                span, s.label, "${s.category.label}, ${s.confidence.name.lowercase()} confidence",
-                d.name?.let { "named \"${it.take(30)}\"" },
-                d.bestRssi.takeIf { it < 0 }?.let { "closest ${proximity(it, d.source)}" },
-                d.withYou?.let { "traveled with you ${formatWithYou(it)}" },
-            ).joinToString(" | ")
-        }
+    /** Counts for a summary, worked out by Siren so the model never has to count. */
+    data class Tally(
+        /** Distinct devices per category (police, plate readers, ...). */
+        val byCategory: Map<Category, Int>,
+        /** Police gear Siren is fairly sure about (high or medium confidence). */
+        val policeSure: Int,
+        /** Flagged devices that traveled with the person, and the longest such stretch. */
+        val withYou: Int,
+        val longestWithYou: String?,
+        /** Trackers heard only in passing (not following): not alerts. */
+        val trackersPassing: Int,
+        val ordinary: Int,
+        val minutes: Long,
+    ) {
+        val police get() = byCategory[Category.POLICE] ?: 0
+        /** Alerts other than police gear (passing trackers don't count). */
+        val otherAlerts get() = byCategory.filterKeys { it != Category.POLICE }.values.sum()
     }
 
-    fun historySummary(facts: List<String>, others: Int, window: String): String = buildString {
-        appendLine(
-            "Summarize this log from a phone app that listens for police and surveillance equipment. Write 3 to 6 " +
-                "short bullet lines starting with \"- \": what showed up, when, and anything that traveled with the person. " +
-                "Group repeats. Use only the facts given - no places, no advice, no guesses about why. " +
-                "Low-confidence items are often ordinary gear, so say \"possible\" for them."
+    /** One device counts once, however many times it was heard (same match and address). */
+    fun tally(items: List<Detection>, from: Long? = null, to: Long? = null): Tally {
+        val flagged = items.filter { it.signature != null }.distinctBy { "${it.signature!!.id}|${it.source}|${it.id}" }
+        val (trackers, alerts) = flagged.partition { it.signature!!.category == Category.TRACKER }
+        val following = trackers.filter { it.withYou != null }
+        val counted = alerts + following
+        val start = from ?: items.minOfOrNull { it.firstSeen } ?: 0L
+        val end = to ?: items.maxOfOrNull { it.lastSeen } ?: start
+        return Tally(
+            byCategory = counted.groupingBy { it.signature!!.category }.eachCount(),
+            policeSure = counted.count { it.signature!!.category == Category.POLICE && it.signature.confidence != Confidence.LOW },
+            withYou = counted.count { it.withYou != null },
+            longestWithYou = counted.mapNotNull { it.withYou }.maxByOrNull { it.second }?.let(::formatWithYou),
+            trackersPassing = trackers.size - following.size,
+            ordinary = items.count { it.signature == null },
+            minutes = ((end - start) / 60_000).coerceAtLeast(0),
         )
-        appendLine("Time covered: $window.")
-        appendLine("Also heard: $others ordinary devices with no match (mention only the number).")
+    }
+
+    /** How each category reads in a sentence ("2 plate readers or surveillance sensors"). */
+    private fun noun(c: Category) = when (c) {
+        Category.POLICE -> "pieces of police equipment"
+        Category.FIRE_EMS -> "fire / EMS devices"
+        Category.FLEET -> "first-responder vehicle devices (routers, light bars, laptops)"
+        Category.RADIO -> "public-safety radio transmissions"
+        Category.SURVEILLANCE -> "plate readers or surveillance sensors"
+        Category.TRACKER -> "item trackers that traveled with you"
+        Category.GLASSES -> "camera glasses"
+        Category.SKIMMER -> "possible card skimmers"
+    }
+
+    /** [scope]: "this drive" for a scan just stopped, "this stretch of history" for a filtered list. */
+    fun historySummary(t: Tally, scope: String): String = buildString {
+        appendLine(
+            "Write a short recap for someone using a phone app that listens for police and surveillance equipment. Use 2 or 3 " +
+                "sentences of plain English in this style: \"During this drive you came across 3 pieces of police equipment and " +
+                "4 other alerts: 2 plate readers and 2 first-responder vehicle devices. One of them traveled with you for 12 minutes.\" " +
+                "Use exactly the numbers below and say \"$scope\". Do not list individual devices, names, times or places, " +
+                "and give no advice. If there were no alerts, say it was quiet."
+        )
         appendLine()
-        if (facts.isEmpty()) appendLine("(no flagged equipment)") else facts.forEach { appendLine("- $it") }
+        appendLine("Length: about ${t.minutes} minutes")
+        appendLine("Police equipment: ${t.police}" + if (t.police > 0) " (${t.policeSure} fairly certain, ${t.police - t.policeSure} only possible)" else "")
+        appendLine("Other alerts: ${t.otherAlerts}")
+        t.byCategory.filterKeys { it != Category.POLICE }.forEach { (c, n) -> appendLine("  - $n ${noun(c)}") }
+        appendLine("Traveled with the person: ${t.withYou}" + (t.longestWithYou?.let { " (longest $it)" } ?: ""))
+        if (t.trackersPassing > 0) appendLine("Trackers that only passed by (not alerts): ${t.trackersPassing}")
+        appendLine("Ordinary devices heard: ${t.ordinary}")
     }
 
     // --- 3. What is this? ---

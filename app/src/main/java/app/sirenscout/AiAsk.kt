@@ -91,17 +91,11 @@ fun AiAnswerDialog(title: String, onDismiss: () -> Unit, empty: String = "Nothin
     )
 }
 
-/** Summary of everything History holds between [from] and [to] (the scan just stopped, or what's shown). */
-suspend fun historySummaryPrompt(context: Context, items: List<Detection>?, from: Long?, to: Long?): String? {
+/** A counts-style recap ("you came across 3 pieces of police equipment...") of [items], or History between [from] and [to]. */
+suspend fun historySummaryPrompt(context: Context, items: List<Detection>?, from: Long?, to: Long?, scope: String = "this stretch of history"): String? {
     val rows = items ?: History.between(context, from, to)
     if (rows.isEmpty()) return null
-    val zone = java.time.ZoneId.systemDefault()
-    val fmt = java.time.format.DateTimeFormatter.ofPattern("EEE MMM d, h:mm a", java.util.Locale.US)
-    fun t(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).format(fmt)
-    val start = from ?: rows.minOf { it.firstSeen }
-    val end = to ?: rows.maxOf { it.lastSeen }
-    val facts = AiPrompts.historyFacts(rows, zone)
-    return AiPrompts.historySummary(facts, rows.count { it.signature == null }, "${t(start)} to ${t(end)}")
+    return AiPrompts.historySummary(AiPrompts.tally(rows, from, to), scope)
 }
 
 /** Police calls and hotspots within [radiusM] of a point, from what Siren has downloaded. */

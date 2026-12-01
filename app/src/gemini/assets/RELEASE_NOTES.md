@@ -4,6 +4,7 @@ Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano
 
 ## 1.1.30 · Dec 1, 2026
 - "Start scanning when my car connects" moved to Settings > Scanning (it was under Car display).
+- AI summaries now give counts instead of a list: "During this drive you came across 3 pieces of police equipment and 4 other alerts: 2 plate readers and 2 first-responder vehicle devices." Siren does the counting; the AI only words it.
 
 ## 1.1.29 · Nov 30, 2026
 - First Siren Gemini prototype. On-device AI (Settings > On-device AI, off until you turn it on):

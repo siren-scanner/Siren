@@ -1,1 +1,0 @@
-History search with time ranges and alert types. Camera glasses and card skimmers split into their own alerts; Quest headsets no longer flagged. Red banner only for emergency gear.

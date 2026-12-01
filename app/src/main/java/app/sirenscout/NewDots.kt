@@ -29,7 +29,7 @@ object NewDots {
         "AIR" to 120,      // 1.1.18 drones over Wi-Fi Aware
         "CAR" to 118,      // 1.1.16 start in the car
         "STORAGE" to 123,  // 1.1.21 cameras ahead of time
-        "SCANNING" to 126, // 1.1.24 keep the screen on while charging
+        "SCANNING" to 132, // 1.1.24 keep the screen on while charging, 1.1.30 start-in-the-car moved here
         "POLICE" to 129,   // 1.1.27 crime hotspots
         "AI" to 131,       // 1.1.29 AI helpers, second opinion, scan summaries
     )

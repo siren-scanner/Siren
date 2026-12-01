@@ -1,0 +1,1 @@
+"Start scanning when my car connects" moved to Settings > Scanning.

@@ -2,6 +2,9 @@
 
 Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano AI and Google Play services (for the "turn on location" prompt). It needs a phone with Gemini Nano through Android AICore (for example Pixel 9 and 10); Settings > On-device AI says whether yours is supported. Everything runs on the phone; nothing is sent anywhere. It installs next to the regular open-source Siren. Newest first.
 
+## 1.1.30 · Dec 1, 2026
+- "Start scanning when my car connects" moved to Settings > Scanning (it was under Car display).
+
 ## 1.1.29 · Nov 30, 2026
 - First Siren Gemini prototype. On-device AI (Settings > On-device AI, off until you turn it on):
   - Unidentified devices get an AI guess at what they are, marked (AI).

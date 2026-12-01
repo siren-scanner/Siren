@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.30 · Dec 1, 2026
+- "Start scanning when my car connects" moved to Settings > Scanning (it was under Car display).
+
 ## 1.1.29 · Nov 30, 2026
 - Small internal changes; nothing new in this edition.
 

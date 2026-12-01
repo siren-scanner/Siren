@@ -46,7 +46,7 @@ private enum class SettingsPage(val title: String, val summary: String) {
     CAMERAS("Cameras", "Plate readers, speed and red-light cameras on the map and alert distance"),
     POLICE("Police call data", "Traffic-stop hotspots and live police calls from cities' open data"),
     AIR("Drones & aircraft", "Drones' Remote ID, police helicopters and planes"),
-    SCANNING("Scanning", "Auto-optimize, Wi-Fi, screen off, turning things on"),
+    SCANNING("Scanning", "Start when your car connects, auto-optimize, Wi-Fi, screen off, turning things on"),
     MAP("Map", "Your location marker, map text size"),
     TOGETHER("Search together", "Your name and mesh radio for searching with other people"),
     STORAGE("Storage", "How much map and downloaded data Siren keeps on the phone"),
@@ -115,6 +115,8 @@ fun SettingsScreen(onClose: () -> Unit) {
                             val prefs = Prefs(LocalContext.current)
                             var auto by remember { mutableStateOf(prefs.autoOptimize) }
                             AutoOffWarning()
+                            CarStartSettings()
+                            HorizontalDivider()
                             var screenOn by remember { mutableStateOf(prefs.screenOnCharging) }
                             SettingRow(
                                 "Keep the screen on while charging",
@@ -139,11 +141,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                             HorizontalDivider()
                             HiddenList()
                         }
-                        SettingsPage.CAR -> {
-                            CarStartSettings()
-                            HorizontalDivider()
-                            CarDisplaySettings(Prefs(LocalContext.current))
-                        }
+                        SettingsPage.CAR -> CarDisplaySettings(Prefs(LocalContext.current))
                         SettingsPage.DATA -> {
                             val context = LocalContext.current
                             Text("Backup", style = MaterialTheme.typography.titleSmall)

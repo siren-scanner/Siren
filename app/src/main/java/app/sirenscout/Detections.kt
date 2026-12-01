@@ -107,6 +107,8 @@ data class ScanStatus(
     val classic: String = "idle",
     val wifi: String = "idle",
     val rf: String = "off",
+    /** When this scan started (0 while stopped). */
+    val startedAt: Long = 0L,
 )
 
 /** In-memory store shared between the scanning service and the UI. */

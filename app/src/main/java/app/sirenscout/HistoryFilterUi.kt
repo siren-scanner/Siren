@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import java.time.Instant
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -35,9 +36,11 @@ import java.time.format.DateTimeFormatter
 
 /** History's search box, time-range chips (with a custom from / to) and alert-type chips. */
 @Composable
-fun HistoryFilterBar(filter: HistoryFilter, onChange: (HistoryFilter) -> Unit) {
+fun HistoryFilterBar(filter: HistoryFilter, shown: List<Detection>, onChange: (HistoryFilter) -> Unit) {
     var customOpen by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (AiAsk.available(context)) HistoryAiRow(shown, onChange)
         OutlinedTextField(
             value = filter.query,
             onValueChange = { onChange(filter.copy(query = it)) },
@@ -74,6 +77,49 @@ fun HistoryFilterBar(filter: HistoryFilter, onChange: (HistoryFilter) -> Unit) {
     if (customOpen) CustomRangeDialog(filter, onDismiss = { customOpen = false }) { from, to ->
         customOpen = false
         onChange(filter.copy(range = HistoryRange.CUSTOM, customFrom = from, customTo = to))
+    }
+}
+
+/** Ask History in plain words ("police stuff yesterday afternoon"), and a summary of what's shown. */
+@Composable
+private fun HistoryAiRow(shown: List<Detection>, onChange: (HistoryFilter) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var question by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var summarize by remember { mutableStateOf(false) }
+    fun ask() {
+        val q = question.trim().takeIf { it.isNotEmpty() && !busy } ?: return
+        busy = true; note = null
+        scope.launch {
+            note = try {
+                val answer = AiAsk.generate(context, AiPrompts.historyQuery(q, System.currentTimeMillis()))
+                AiPrompts.parseHistoryQuery(answer)?.let { onChange(it); "Filters set by the AI ${AiGuesser.MARK} - check them below." }
+                    ?: "The AI couldn't turn that into filters. Try naming a time or a kind of gear."
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                AiAsk.problem(e)
+            }
+            busy = false
+        }
+    }
+    OutlinedTextField(
+        value = question,
+        onValueChange = { question = it },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        placeholder = { Text("Ask: \u201cpolice stuff yesterday afternoon\u201d") },
+        trailingIcon = { TextButton(enabled = !busy && question.isNotBlank(), onClick = ::ask) { Text(if (busy) "…" else "Ask") } },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { ask() }),
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(note ?: "On-device AI ${AiGuesser.MARK}", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.weight(1f))
+        TextButton(enabled = shown.isNotEmpty(), onClick = { summarize = true }) { Text("Summarize these") }
+    }
+    if (summarize) AiAnswerDialog("Summary of ${shown.size} entries", onDismiss = { summarize = false }) { ctx ->
+        historySummaryPrompt(ctx, shown, null, null)
     }
 }
 

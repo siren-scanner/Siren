@@ -1099,6 +1099,14 @@ private fun PlaceCard(
                 },
                 style = small,
             )
+            if (feeds.isNotEmpty() && prefs.policeData && AiAsk.available(context)) {
+                var summary by remember { mutableStateOf(false) }
+                TextButton(onClick = { summary = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text("Summarize police activity (AI)") }
+                if (summary) AiAnswerDialog("Police activity: ${place.name.substringBefore(",")}", onDismiss = { summary = false },
+                    empty = "Nothing downloaded for this area yet.") {
+                    policeSummaryPrompt(place.lat, place.lon, place.name.substringBefore(", United States"), radius)
+                }
+            }
             if (feeds.isEmpty()) PoliceData.suggestPlaceUrl(place.name.substringBefore(", United States"))?.let { url ->
                 TextButton(
                     onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },

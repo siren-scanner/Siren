@@ -333,6 +333,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("ai_enabled", false)
         set(v) = sp.edit().putBoolean("ai_enabled", v).apply()
 
+    /** Let the on-device AI quiet weak router / fleet matches whose names read like a shop or home (never adds alerts). */
+    var aiQuietWeak: Boolean
+        get() = sp.getBoolean("ai_quiet_weak", true)
+        set(v) = sp.edit().putBoolean("ai_quiet_weak", v).apply()
+
+    /** When scanning stops with Siren on screen, show an AI summary of that scan. */
+    var aiSummarizeOnStop: Boolean
+        get() = sp.getBoolean("ai_summarize_on_stop", false)
+        set(v) = sp.edit().putBoolean("ai_summarize_on_stop", v).apply()
+
     // Alert sounds, per kind. Police, radio, trackers and plate readers on by default.
     var soundPolice: Boolean
         get() = sp.getBoolean("sound_police", true)

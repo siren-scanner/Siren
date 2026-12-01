@@ -181,6 +181,12 @@ object AiGuesser {
                 delay(30_000)
                 continue
             }
+            // Second opinions on weak police / fleet matches first: they can quiet a false alert.
+            try {
+                AiSecondOpinion.step(context).takeIf { it > 0 }?.let { AppLog.i("AI: $it second opinion(s)") }
+            } catch (e: AiError) {
+                AppLog.w("AI second opinion: ${e.message}")
+            }
             val batch = candidates(Detections.items.value.values, guesses.value, Hidden.rules.value)
             if (batch.isEmpty()) {
                 activity.value = "Nothing new to look at"
@@ -189,7 +195,7 @@ object AiGuesser {
             }
             activity.value = "Looking at ${batch.size} device(s)…"
             val pause = try {
-                val answer = AiEngine.generate(context, buildPrompt(batch))
+                val answer = AiAsk.generate(context, buildPrompt(batch))
                 val parsed = parse(answer, batch.size)
                 remember(batch.mapIndexedNotNull { i, d -> parsed[i + 1]?.let { key(d) to it } }.toMap())
                 activity.value = "Identified ${parsed.size} of ${batch.size} just now · ${guesses.value.size} kinds known"

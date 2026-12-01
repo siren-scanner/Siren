@@ -1,5 +1,7 @@
 package app.sirenscout
 
+import kotlinx.coroutines.launch
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +48,10 @@ fun WatchRuleDialog(from: Detection?, onDismiss: () -> Unit) {
     var category by remember { mutableStateOf(from?.signature?.category?.takeIf { it in WatchRules.CATEGORIES } ?: Category.POLICE) }
 
     val isAddress = kind == WatchRule.Kind.ADDRESS || kind == WatchRule.Kind.PREFIX
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiNote by remember { mutableStateOf<String?>(null) }
     val valid = value.isNotBlank() && label.isNotBlank() && (!isAddress || PREFIX_FORMAT.matches(value.trim()))
 
     AlertDialog(
@@ -57,6 +63,24 @@ fun WatchRuleDialog(from: Detection?, onDismiss: () -> Unit) {
                     "Matching devices are shown and alert like built-in signatures, marked as your rule.",
                     style = MaterialTheme.typography.bodySmall, color = Color.Gray,
                 )
+                if (from != null && from.source != Source.RF && AiAsk.available(context)) {
+                    OutlinedButton(enabled = !aiBusy, onClick = {
+                        aiBusy = true; aiNote = null
+                        scope.launch {
+                            aiNote = try {
+                                AiPrompts.parseWatchRule(AiAsk.generate(context, AiPrompts.watchRule(from)), from)?.let { r ->
+                                    kind = r.kind; value = r.value; label = r.label; category = r.category
+                                    "Filled in by the on-device AI ${AiGuesser.MARK} - check it before saving."
+                                } ?: "The AI's suggestion didn't fit this device; fill it in yourself."
+                            } catch (e: Exception) {
+                                if (e is kotlinx.coroutines.CancellationException) throw e
+                                AiAsk.problem(e)
+                            }
+                            aiBusy = false
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(if (aiBusy) "Thinking…" else "Suggest a rule (on-device AI)") }
+                    aiNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+                }
                 WatchRule.Kind.entries.forEach { k ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = kind == k, onClick = { kind = k; value = default(k) })

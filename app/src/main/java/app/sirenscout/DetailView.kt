@@ -235,6 +235,17 @@ fun DetailDialog(
                         Info("On-device AI's guess", "${ai.label} ${AiGuesser.MARK} · ${ai.category.replace('_', ' ')}, ${ai.confidence} confidence")
                         Info("AI's reasoning", ai.why)
                     }
+                    AiSecondOpinion.opinion(sig, d.name)?.let { o ->
+                        Info("AI's second opinion", "Looks like a ${o.verdict.name.lowercase()}'s ${AiGuesser.MARK}: ${o.why}" +
+                            if (o.verdict == AiPrompts.Verdict.BUSINESS || o.verdict == AiPrompts.Verdict.HOME) " - no alerts unless police or fire / EMS gear is also nearby" else "")
+                    }
+                    if (d.source != Source.RF && AiAsk.available(androidx.compose.ui.platform.LocalContext.current)) {
+                        var explain by remember { mutableStateOf(false) }
+                        OutlinedButton(onClick = { explain = true }, modifier = Modifier.fillMaxWidth()) { Text("What is this? (on-device AI)") }
+                        if (explain) AiAnswerDialog("What is this?", onDismiss = { explain = false }) {
+                            AiPrompts.explainDevice(d, AiGuesser.lookup(d)?.let { g -> "${g.label} (${g.category}, ${g.confidence} confidence)" })
+                        }
+                    }
                     d.adSummary?.let { Info("What it advertises", it) }
                     Info("Heard on", d.source.label + (WifiBands.band(d.id)?.takeIf { d.source == Source.WIFI }?.let { ", $it band" } ?: ""))
                     Info(if (d.source == Source.RF) "Frequency" else "Address", d.id)

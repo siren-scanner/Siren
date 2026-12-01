@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.29 · Nov 30, 2026
+- Small internal changes; nothing new in this edition.
+
 ## 1.1.28 · Nov 30, 2026
 - History search: a search box (names, makers, addresses, what matched), time ranges (last hour, today, yesterday, last 7 days, or a custom from / to date and time) and alert-type chips, to pull up everything from a stretch of time.
 - Camera glasses and card skimmers are now separate, each with its own color and its own Sound / Notify switches in Settings > Alerts (they start with your old setting).

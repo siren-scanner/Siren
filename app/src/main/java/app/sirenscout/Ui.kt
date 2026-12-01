@@ -101,6 +101,28 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
     MaterialTheme(colorScheme = darkColorScheme()) { FullScreenHost {
         val items by Detections.items.collectAsStateWithLifecycle()
         val status by Detections.status.collectAsStateWithLifecycle()
+        // "Summarize each scan when I stop": remember when this scan started; when it stops with
+        // Siren on screen, the AI recaps it (flagged gear from History, plus the ordinary devices heard).
+        val summaryContext = LocalContext.current
+        var scanStart by remember { mutableStateOf(0L) }
+        var stopSummary by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+        LaunchedEffect(status.running, status.startedAt) {
+            if (status.running) {
+                if (status.startedAt > 0) scanStart = status.startedAt
+            } else if (scanStart > 0) {
+                val from = scanStart
+                scanStart = 0
+                if (Prefs(summaryContext).aiSummarizeOnStop && AiAsk.available(summaryContext)) stopSummary = from to System.currentTimeMillis()
+            }
+        }
+        stopSummary?.let { (from, to) ->
+            AiAnswerDialog("Summary of this scan", onDismiss = { stopSummary = null }, empty = "Nothing was recorded during this scan.") { ctx ->
+                delay(1_500) // the scanner saves its last History rows as it stops
+                val flagged = History.between(ctx, from, to)
+                val ordinary = Detections.items.value.values.filter { it.signature == null && it.lastSeen >= from }
+                historySummaryPrompt(ctx, (flagged + ordinary).takeIf { it.isNotEmpty() } ?: emptyList(), from, to)
+            }
+        }
         val now by produceState(System.currentTimeMillis()) {
             while (true) {
                 value = System.currentTimeMillis()
@@ -221,7 +243,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
         // Trackers are everywhere in other people's things; they alert only when they follow you.
         val active = matches.filter {
             it.signature?.category != Category.TRACKER && now - it.lastSeen < Detections.ACTIVE_WINDOW_MS &&
-                VehicleRouters.mayAlert(context, it, matches, now)
+                VehicleRouters.mayAlert(context, it, matches, now) && !AiSecondOpinion.quiets(context, it.signature, it.name, matches, now)
         }
         val tabItems = when (tab) {
             Tab.MATCHES -> matches
@@ -372,7 +394,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
             }
         }
         val sourceRow: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (tab == Tab.HISTORY) HistoryFilterBar(historyFilter) { historyFilter = it }
+            if (tab == Tab.HISTORY) HistoryFilterBar(historyFilter, shown) { historyFilter = it }
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

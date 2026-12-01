@@ -423,11 +423,27 @@ private fun AiSettings() {
 
     Text(
         "$APP_NAME asks Google's Gemini Nano, running entirely on this phone, what unidentified devices probably are. " +
-            "Nothing is sent anywhere. Answers are marked ${AiGuesser.MARK} and are only suggestions - they never trigger alerts.",
+            "Nothing is sent anywhere. Answers are marked ${AiGuesser.MARK} and are only suggestions - they never cause an alert. " +
+            "With it on you also get: Ask and Summarize in History, What is this? in a device's details, Suggest a rule when " +
+            "making a watch rule, and police-activity summaries (Police call data, and a searched place on the map).",
         style = MaterialTheme.typography.bodySmall, color = Color.Gray,
     )
     SettingRow("Use on-device AI", "Off until you turn it on. Only works while $APP_NAME is open on screen - Android doesn't allow it in the background.", enabled) {
         enabled = it; prefs.aiEnabled = it
+    }
+    if (enabled) {
+        var quiet by remember { mutableStateOf(prefs.aiQuietWeak) }
+        SettingRow(
+            "Second opinion on weak matches",
+            "Low-confidence routers, printers and talk buttons whose name reads like a shop or home (\u201cThe Storage Center\u201d) stay listed but don't alert. Never adds an alert; police or fire / EMS gear nearby overrides it.",
+            quiet,
+        ) { quiet = it; prefs.aiQuietWeak = it }
+        var onStop by remember { mutableStateOf(prefs.aiSummarizeOnStop) }
+        SettingRow(
+            "Summarize each scan when I stop",
+            "When you stop scanning with $APP_NAME on screen, the AI writes a short recap of that whole scan from History.",
+            onStop,
+        ) { onStop = it; prefs.aiSummarizeOnStop = it }
     }
     HorizontalDivider()
     Text("Status: ${status?.text ?: "checking…"}")
@@ -445,7 +461,7 @@ private fun AiSettings() {
     }
     HorizontalDivider()
     Text("${known.size} kinds of device identified so far. Each kind is only asked about once.", style = MaterialTheme.typography.bodySmall)
-    OutlinedButton(onClick = { AiGuesser.clear(context) }, modifier = Modifier.fillMaxWidth()) { Text("Forget AI guesses") }
+    OutlinedButton(onClick = { AiGuesser.clear(context); AiSecondOpinion.clear(context) }, modifier = Modifier.fillMaxWidth()) { Text("Forget AI guesses") }
 }
 
 @Composable
@@ -879,6 +895,14 @@ private fun PoliceDataSettings() {
     androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PoliceData.ensureLoaded(context) } }
     val feeds by PoliceData.feeds.collectAsStateWithLifecycle()
     val status by PoliceData.status.collectAsStateWithLifecycle()
+    if (on && AiAsk.available(context)) {
+        var summary by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { summary = true }, modifier = Modifier.fillMaxWidth()) { Text("Summarize police activity near me (AI)") }
+        if (summary) AiAnswerDialog(
+            "Police activity near you", onDismiss = { summary = false },
+            empty = "No police calls or hotspots downloaded near you yet. Siren fetches them while scanning in a covered city.",
+        ) { ctx -> lastKnownLocation(ctx)?.let { policeSummaryPrompt(it.latitude, it.longitude, "within 5 miles of the person") } }
+    }
     SettingRow(
         "Police call data (online)",
         "Some cities publish their police calls as open data. Near one, Siren downloads it automatically: past " +

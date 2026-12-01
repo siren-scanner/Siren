@@ -118,7 +118,7 @@ class ScanService : Service() {
         trackerDetector = FollowDetector(prefs.trackerMinutes * 60_000L, TRACKER_MIN_DISTANCE_M)
         btAdapter = getSystemService(BluetoothManager::class.java)?.adapter
         wifi = applicationContext.getSystemService(WifiManager::class.java)
-        Detections.setStatus { ScanStatus(running = true) }
+        Detections.setStatus { ScanStatus(running = true, startedAt = System.currentTimeMillis()) }
         ScanControl.changed(this)
         ScanHealth.started()
 
@@ -671,7 +671,9 @@ class ScanService : Service() {
                 VehicleRouters.mayAlert(
                     this, sig, address, name ?: Detections.items.value["${source.name}|$address"]?.name,
                     Detections.items.value.values, now,
-                ),
+                ) &&
+                // The on-device AI read the name as a shop or home's (weak matches only; see AiSecondOpinion).
+                !AiSecondOpinion.quiets(this, sig, knownName, Detections.items.value.values, now),
             location = currentLocation(),
             guess = guess(),
             reason = reason,

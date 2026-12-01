@@ -3,7 +3,7 @@
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
 ## 1.1.28 · Nov 30, 2026
-- History search: a search box (names, makers, addresses, what matched, the AI's guess), time ranges (last hour, today, yesterday, last 7 days, or a custom from / to date and time) and alert-type chips, to pull up everything from a stretch of time.
+- History search: a search box (names, makers, addresses, what matched), time ranges (last hour, today, yesterday, last 7 days, or a custom from / to date and time) and alert-type chips, to pull up everything from a stretch of time.
 - Camera glasses and card skimmers are now separate, each with its own color and its own Sound / Notify switches in Settings > Alerts (they start with your old setting).
 - Meta Quest VR headsets are no longer flagged as camera glasses; they're listed as a VR headset.
 - The red "Emergency equipment nearby" banner is only for police, fire / EMS, fleet gear and radios. Camera glasses, skimmers and surveillance get their own wording and color (main screen, map and car display).

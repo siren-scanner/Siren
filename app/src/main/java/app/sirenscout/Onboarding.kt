@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * First-time setup (on a new install) and the tour of the app (after setup, from a one-time offer
- * for people who updated, or from Settings > Help).
+ * for people who updated, or from Settings > Data, AI & help).
  */
 object Onboarding {
     enum class Stage { NONE, SETUP, TOUR }
@@ -99,7 +99,7 @@ fun SetupWizard(onDone: (takeTour: Boolean) -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Setup · ${minOf(pager.currentPage + 1, pages.size)} of ${pages.size}", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.weight(1f))
+                Text("Setup · ${minOf(pager.currentPage + 1, pages.size)} of ${pages.size}", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f))
                 TextButton(onClick = { onDone(false) }) { Text("Skip setup") }
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Top) { i ->
@@ -128,8 +128,8 @@ fun SetupWizard(onDone: (takeTour: Boolean) -> Unit) {
 @Composable
 private fun WelcomePage() {
     Text("Siren listens for the radio signals that police and emergency equipment, plate-reader cameras and trackers give off - body cameras, in-car routers, light bars, AirTags following you - and warns you when they're near.")
-    Text("It only listens: it never connects to or interferes with anything. What it hears stays on this phone; nothing is sent anywhere unless you turn on an online feature (each is marked).", color = Color.Gray)
-    Text("The next few pages set up the essentials. Skip anything - it's all in Settings.", color = Color.Gray)
+    Text("It only listens: it never connects to or interferes with anything. What it hears stays on this phone; nothing is sent anywhere unless you turn on an online feature (each is marked).", color = Muted)
+    Text("The next few pages set up the essentials. Skip anything - it's all in Settings.", color = Muted)
 }
 
 @Composable
@@ -169,9 +169,9 @@ private fun PermissionRow(title: String, why: String, granted: Boolean, ask: () 
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.Bold)
-                Text(why, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text(why, style = MaterialTheme.typography.bodySmall, color = Muted)
             }
-            if (granted) Text("✓ Allowed", color = Color(0xFF66BB6A)) else Button(onClick = ask) { Text("Allow") }
+            if (granted) Text("✓ Allowed", color = Good) else Button(onClick = ask) { Text("Allow") }
         }
     }
 }
@@ -179,7 +179,7 @@ private fun PermissionRow(title: String, why: String, granted: Boolean, ask: () 
 @Composable
 private fun AlertsPage() {
     val context = LocalContext.current
-    Text("Which alerts should notify you and make a sound? (They're always listed in the app either way.)", color = Color.Gray)
+    Text("Which alerts should notify you and make a sound? (They're always listed in the app either way.)", color = Muted)
     val groups = listOf(
         "Police equipment nearby, following you, police vehicles and radios" to listOf(AlertNotify.Kind.POLICE, AlertNotify.Kind.FOLLOWING, AlertNotify.Kind.POLICE_CAR, AlertNotify.Kind.RADIO),
         "A tracker (AirTag, Tile...) traveling with you" to listOf(AlertNotify.Kind.TRACKER),
@@ -204,7 +204,7 @@ private fun AlertsPage() {
 private fun DownloadsPage(prefs: Prefs) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    Text("All optional. Each shows its size; you can add or remove them later in Settings.", color = Color.Gray)
+    Text("All optional. Each shows its size; you can add or remove them later in Settings.", color = Muted)
     // The vector map (sharper street names).
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -218,7 +218,7 @@ private fun DownloadsPage(prefs: Prefs) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("US aircraft registry (about 8 MB)", fontWeight = FontWeight.Bold)
-            Text("Make, model and owner for police helicopters and planes, so their details work offline.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text("Make, model and owner for police helicopters and planes, so their details work offline.", style = MaterialTheme.typography.bodySmall, color = Muted)
             when {
                 progress != null -> LinearProgressIndicator(progress = { progress ?: 0f }, modifier = Modifier.fillMaxWidth())
                 registry != null -> Text(registry!!)
@@ -229,7 +229,7 @@ private fun DownloadsPage(prefs: Prefs) {
                             runCatching {
                                 AircraftRegistry.download(context) { done, total -> if (total > 0) progress = done.toFloat() / total }
                                 "Installed"
-                            }.getOrElse { "Download failed - try again from Settings > Drones & aircraft" }
+                            }.getOrElse { "Download failed - try again from Settings > Aircraft, drones & radio" }
                         }
                         progress = null
                     }
@@ -249,7 +249,7 @@ private fun OnlineSwitch(title: String, what: String, initial: Boolean, set: (Bo
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.Bold)
-            Text(what, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text(what, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Switch(checked = on, onCheckedChange = { on = it; set(it) })
     }
@@ -259,7 +259,7 @@ private fun OnlineSwitch(title: String, what: String, initial: Boolean, set: (Bo
 private fun ReadingPage() {
     val context = LocalContext.current
     val scale by MapText.scale.collectAsStateWithLifecycle()
-    Text("Bigger street and place names on the map - handy in the car or for tired eyes. The vector map keeps them sharp at any size.", color = Color.Gray)
+    Text("Bigger street and place names on the map - handy in the car or for tired eyes. The vector map keeps them sharp at any size.", color = Muted)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         MapText.SIZES.forEach { (value, label) ->
             FilterChip(selected = scale == value, onClick = { MapText.set(context, value) }, label = { Text(label) })
@@ -269,10 +269,10 @@ private fun ReadingPage() {
 
 @Composable
 private fun ExtrasPage() {
-    Text("Nothing to set up now - just so you know these exist:", color = Color.Gray)
+    Text("Nothing to set up now - just so you know these exist:", color = Muted)
     Extra("Search together", "Hunt for one device with friends: everyone's readings combine on the map. Over Wi-Fi hotspot or MeshCore / Meshtastic radios. Start it from a device's details.")
-    Extra("Car display", "Show Siren in your car's web browser (for example a Tesla) over the phone's hotspot. Settings > Car display.")
-    Extra("RTL-SDR dongle", "A small USB radio (~\$40) lets Siren hear police radios transmitting nearby and spot a car following you by its tire sensors. Settings > Radio.")
+    Extra("Car display", "Show Siren in your car's web browser (for example a Tesla) over the phone's hotspot. Settings > Scanning & car.")
+    Extra("RTL-SDR dongle", "A small USB radio (~\$40) lets Siren hear police radios transmitting nearby and spot a car following you by its tire sensors. Settings > Aircraft, drones & radio.")
 }
 
 @Composable
@@ -316,7 +316,7 @@ fun TourScreen(onDone: () -> Unit) {
         ),
         TourCard(
             "And more", "Search together with friends, Report camera for cameras missing from the map, a car display, and an optional radio dongle. " +
-                "The full manual is in Settings > Help, and this tour is there too.", null,
+                "The full manual is in Settings > Data, AI & help, and this tour is there too.", null,
         ),
     )
     val pager = rememberPagerState { cards.size }
@@ -324,7 +324,7 @@ fun TourScreen(onDone: () -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Tour · ${pager.currentPage + 1} of ${cards.size}", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.weight(1f))
+                Text("Tour · ${pager.currentPage + 1} of ${cards.size}", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f))
                 TextButton(onClick = onDone) { Text("Close") }
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Top) { i ->
@@ -360,7 +360,7 @@ fun TourOffer(onTake: () -> Unit, onDismiss: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text("New: a two-minute tour of Siren", fontWeight = FontWeight.Bold)
-            Text("What's on each screen, the map buttons, finding a device. You can also find it later in Settings > Help.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text("What's on each screen, the map buttons, finding a device. You can also find it later in Settings > Data, AI & help.", style = MaterialTheme.typography.bodySmall, color = Muted)
             Row {
                 TextButton(onClick = onTake) { Text("Take the tour") }
                 Spacer(Modifier.width(8.dp))

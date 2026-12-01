@@ -78,7 +78,7 @@ fun ReleaseNotesDialog(onClose: () -> Unit) {
                         Text(
                             if (BuildConfig.TEST_BUILD) "You have ${appVersion(context)}. Versions ending in -test are Siren Test, where new features are tried first; the others are Siren."
                             else "You have ${appVersion(context)}.",
-                            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                            style = MaterialTheme.typography.bodySmall, color = Muted,
                         )
                     }
                     if (releases.isEmpty()) item { Text("No release notes yet.", style = MaterialTheme.typography.bodyMedium) }

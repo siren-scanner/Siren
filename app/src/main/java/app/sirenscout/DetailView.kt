@@ -126,27 +126,27 @@ fun DetailDialog(
     FullScreenPage(onDismiss = onClose) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.safeDrawingPadding()) {
-                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(14.dp).clip(CircleShape).background(sig?.category.color()))
-                    Text(
-                        d.title, style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f).padding(start = 10.dp),
-                    )
-                    if (d.source != Source.RF) TextButton(onClick = onWatch) { Text("Watch") }
-                    TextButton(onClick = onHide) { Text("Hide") }
-                    TextButton(onClick = onClose) { Text("Close") }
+                Row(Modifier.padding(start = 4.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.IconButton(onClick = onClose) {
+                        androidx.compose.material3.Icon(UiIcons.back, contentDescription = "Back")
+                    }
+                    Text("Details", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 }
-                HorizontalDivider()
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    // --- What it is, at a glance ---
+                    DetailHero(d)
                     // --- Live signal ---
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             when {
                                 d.source == Source.RF -> Text("Radio carrier at ${d.id} - ${d.name}")
-                                !running -> Text("Press Start on the main screen to see the live signal.")
+                                !running -> Text(
+                                    "Last heard ${friendlyAgo(now, d.lastSeen)} · closest " + proximity(d.bestRssi, d.source, WifiBands.mhz(d.id)) +
+                                        ". Press Start to follow it live.",
+                                )
                                 live == null -> Text("Not in range right now. Last seen ${ago(now, d.lastSeen)}.")
                                 else -> {
                                     val shown = smoothed ?: d.rssi
@@ -154,15 +154,15 @@ fun DetailDialog(
                                         Text(
                                             "$shown",
                                             fontSize = 64.sp, fontWeight = FontWeight.Bold,
-                                            color = if (secondsSinceSeen > 5) Color.Gray else Color.Unspecified,
+                                            color = if (secondsSinceSeen > 5) Muted else Color.Unspecified,
                                         )
                                         Text(" dBm", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 12.dp))
                                         Spacer(Modifier.weight(1f))
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text(liveDistance(d, shown), style = MaterialTheme.typography.titleMedium)
                                             when {
-                                                now - warmerAt < 3_000 -> Text("Warmer! Strongest yet", color = Color(0xFF66BB6A), fontWeight = FontWeight.Bold)
-                                                else -> trend?.let { Text(it, color = if (it.startsWith("Getting stronger")) Color(0xFF66BB6A) else Color(0xFFFFB300)) }
+                                                now - warmerAt < 3_000 -> Text("Warmer! Strongest yet", color = Good, fontWeight = FontWeight.Bold)
+                                                else -> trend?.let { Text(it, color = if (it.startsWith("Getting stronger")) Good else Warn) }
                                             }
                                         }
                                     }
@@ -174,12 +174,12 @@ fun DetailDialog(
                                     Text(
                                         if (secondsSinceSeen > 5) "Not heard for ${secondsSinceSeen}s - move around slowly"
                                         else "Live · closer to 0 means closer to you",
-                                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                                        style = MaterialTheme.typography.bodySmall, color = Muted,
                                     )
                                     passedMs?.let { ms ->
                                         Text(
                                             "You may have passed it: it was strongest ${ms / 1000} s ago (${hunt.best} dBm). Go back the way you came, slowly.",
-                                            color = Color(0xFFFFB300), style = MaterialTheme.typography.bodyMedium,
+                                            color = Warn, style = MaterialTheme.typography.bodyMedium,
                                         )
                                     }
                                     SignalGraph(samples, now, sig?.category.color())
@@ -189,7 +189,7 @@ fun DetailDialog(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("Beep as I get closer")
-                                        Text("Like a Geiger counter - faster means closer, a chirp when it's the strongest yet.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                        Text("Like a Geiger counter - faster means closer, a chirp when it's the strongest yet.", style = MaterialTheme.typography.bodySmall, color = Muted)
                                     }
                                     Switch(checked = beep, onCheckedChange = { beep = it })
                                 }
@@ -218,7 +218,29 @@ fun DetailDialog(
                         )
                     }
 
-                    // --- What we know ---
+                    // --- What this is, in plain words ---
+                    DetailExplanation(d)
+                    if (d.source != Source.RF && AiAsk.available(androidx.compose.ui.platform.LocalContext.current)) {
+                        var explain by remember { mutableStateOf(false) }
+                        OutlinedButton(onClick = { explain = true }, modifier = Modifier.fillMaxWidth()) { Text("What is this? (on-device AI)") }
+                        if (explain) AiAnswerDialog("What is this?", onDismiss = { explain = false }) {
+                            AiPrompts.explainDevice(d, AiGuesser.lookup(d)?.let { g -> "${g.label} (${g.category}, ${g.confidence} confidence)" })
+                        }
+                    }
+                    // --- What you can do ---
+                    var together by remember { mutableStateOf(false) }
+                    val mapTarget = Detections.estimate(d)?.let { e -> d.copy(lat = e.lat, lon = e.lon) } ?: d.takeIf { it.lat != null && it.lon != null }
+                    DetailActions(
+                        onMap = mapTarget?.let { t -> { onShowOnMap(t) } },
+                        onWatch = onWatch.takeIf { d.source != Source.RF },
+                        onHide = onHide,
+                        onTogether = { together = true }.takeIf { d.source != Source.RF },
+                    )
+                    if (together) SearchTogetherDialog(d) { together = false }
+                    // --- Technical details, folded away ---
+                    var technical by rememberSaveable { mutableStateOf(false) }
+                    TechnicalHeader(technical) { technical = !technical }
+                    if (technical) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val time = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                     Info("What it is", sig?.label ?: "No signature match")
                     d.reason?.let { Info("Why it matched", it) }
@@ -238,13 +260,6 @@ fun DetailDialog(
                     AiSecondOpinion.opinion(sig, d.name)?.let { o ->
                         Info("AI's second opinion", "Looks like a ${o.verdict.name.lowercase()}'s ${AiGuesser.MARK}: ${o.why}" +
                             if (o.verdict == AiPrompts.Verdict.BUSINESS || o.verdict == AiPrompts.Verdict.HOME) " - no alerts unless police or fire / EMS gear is also nearby" else "")
-                    }
-                    if (d.source != Source.RF && AiAsk.available(androidx.compose.ui.platform.LocalContext.current)) {
-                        var explain by remember { mutableStateOf(false) }
-                        OutlinedButton(onClick = { explain = true }, modifier = Modifier.fillMaxWidth()) { Text("What is this? (on-device AI)") }
-                        if (explain) AiAnswerDialog("What is this?", onDismiss = { explain = false }) {
-                            AiPrompts.explainDevice(d, AiGuesser.lookup(d)?.let { g -> "${g.label} (${g.category}, ${g.confidence} confidence)" })
-                        }
                     }
                     d.adSummary?.let { Info("What it advertises", it) }
                     Info("Heard on", d.source.label + (WifiBands.band(d.id)?.takeIf { d.source == Source.WIFI }?.let { ", $it band" } ?: ""))
@@ -269,18 +284,7 @@ fun DetailDialog(
                             onShowOnMap(d)
                         }
                     }
-                    if (sig != null && sig.note.isNotEmpty()) Text(sig.note, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     SeenBefore(d, onShowOnMap)
-
-                    var together by remember { mutableStateOf(false) }
-                    if (d.source != Source.RF) OutlinedButton(onClick = { together = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Search together…")
-                    }
-                    if (together) SearchTogetherDialog(d) { together = false }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (d.source != Source.RF) OutlinedButton(onClick = onWatch, modifier = Modifier.weight(1f)) { Text("Watch…") }
-                        OutlinedButton(onClick = onHide, modifier = Modifier.weight(1f)) { Text("Hide…") }
-                        OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text("Close") }
                     }
                 }
             }
@@ -292,7 +296,7 @@ fun DetailDialog(
 private fun Info(label: String, value: String, action: String? = null, onClick: (() -> Unit)? = null) {
     val link = MaterialTheme.colorScheme.primary
     Column(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Muted)
         Text(
             value,
             style = MaterialTheme.typography.bodyLarge,
@@ -320,8 +324,9 @@ private fun trend(samples: List<Detections.Sample>, now: Long): String? {
 @Composable
 private fun SignalGraph(samples: List<Detections.Sample>, now: Long, color: Color) {
     val points = samples.filter { now - it.time < GRAPH_WINDOW_MS }
+    val gridColor = Muted.copy(alpha = 0.3f)
     Canvas(Modifier.fillMaxWidth().height(80.dp)) {
-        val grid = Color.Gray.copy(alpha = 0.3f)
+        val grid = gridColor
         for (i in 0..2) {
             val y = size.height * i / 2
             drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
@@ -336,7 +341,7 @@ private fun SignalGraph(samples: List<Detections.Sample>, now: Long, color: Colo
         }
         drawPath(path, color, style = Stroke(width = 4f, cap = StrokeCap.Round))
     }
-    Text("Last 2 minutes", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+    Text("Last 2 minutes", style = MaterialTheme.typography.bodySmall, color = Muted)
 }
 
 /**
@@ -392,7 +397,7 @@ private fun SeenBefore(d: Detection, onShowOnMap: (Detection) -> Unit) {
     }
     val list = past ?: return
     var showAll by remember { mutableStateOf(false) }
-    Text("Seen before", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+    Text("Seen before", style = MaterialTheme.typography.labelMedium, color = Muted)
     if (list.isEmpty()) {
         Text("Not seen at any other time.", style = MaterialTheme.typography.bodyMedium)
     } else {
@@ -420,12 +425,92 @@ private fun SeenBefore(d: Detection, onShowOnMap: (Detection) -> Unit) {
         Text(
             "AirTags and other Find My or Find Hub tags change their address about once a day, so only the same day's " +
                 "sightings can be linked; a tag seen on other days shows as a new one.",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = Muted,
         )
     } else if (d.source == Source.BLE) {
         Text(
             "Many Bluetooth devices change their address every few minutes, so this only links sightings while the address stayed the same.",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = Muted,
         )
+    }
+}
+
+/** Icon, plain name, kind and how sure. */
+@Composable
+private fun DetailHero(d: Detection) {
+    val sig = d.signature
+    val tint = sig?.category.color()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(60.dp).background(tint.copy(alpha = 0.18f), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(UiIcons.forDetection(d), contentDescription = null, tint = if (sig == null) Muted else tint, modifier = Modifier.size(30.dp))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(rowTitle(d, AiGuesser.lookup(d)), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                rowChip(d)?.let { (label, _) -> DetailChip(label, tint.copy(alpha = 0.22f)) }
+                sig?.let { DetailChip(when (it.confidence) { Confidence.HIGH -> "Very likely"; Confidence.MEDIUM -> "Likely"; Confidence.LOW -> "Possible" }, MaterialTheme.colorScheme.surfaceContainerHigh) }
+                if (sig == null) DetailChip("No match", MaterialTheme.colorScheme.surfaceContainerHigh)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailChip(text: String, bg: Color) {
+    Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.background(bg, androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 4.dp))
+}
+
+/** "What this is": the signature's note, else what Siren or the AI could tell, in a sentence or two. */
+@Composable
+private fun DetailExplanation(d: Detection) {
+    val sig = d.signature
+    val ai = AiGuesser.lookup(d)
+    val text = when {
+        sig != null && sig.note.isNotEmpty() -> sig.note
+        sig != null -> "Matched as ${sig.label.lowercase(Locale.US)} (${sig.category.label.lowercase(Locale.US)})."
+        d.isDrone -> "${RemoteId.LABEL}: its position, height and operator are in the Air tab."
+        d.isJokeName -> "A home router named as a joke. Anyone can name their Wi-Fi anything; real police or surveillance gear doesn't announce itself."
+        ai != null && ai.category != "unknown" -> "Probably ${ai.label.lowercase(Locale.US)} ${AiGuesser.MARK}: ${ai.why}"
+        d.guess != null -> "Not police or surveillance gear Siren knows. Made by ${d.guess.substringBefore(" (").substringBefore(" · ")}, as far as the registries tell."
+        else -> "Not police or surveillance gear Siren knows, and it doesn't say who made it."
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("What this is", style = MaterialTheme.typography.labelLarge, color = Muted)
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/** The four things you can do, in one place. */
+@Composable
+private fun DetailActions(onMap: (() -> Unit)?, onWatch: (() -> Unit)?, onHide: () -> Unit, onTogether: (() -> Unit)?) {
+    val buttons = listOfNotNull(
+        onMap?.let { Triple("Show on map", it, true) },
+        onWatch?.let { Triple("Watch for this", it, false) },
+        Triple("Hide", onHide, false),
+        onTogether?.let { Triple("Search together", it, false) },
+    )
+    buttons.chunked(2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { (label, action, primary) ->
+                if (primary) androidx.compose.material3.Button(onClick = action, modifier = Modifier.weight(1f).height(48.dp)) { Text(label) }
+                else OutlinedButton(onClick = action, modifier = Modifier.weight(1f).height(48.dp)) { Text(label) }
+            }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun TechnicalHeader(open: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Technical details", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(if (open) "Hide" else "Address, signal, history", style = MaterialTheme.typography.bodySmall, color = Muted)
+        androidx.compose.material3.Icon(if (open) UiIcons.chevronDown else UiIcons.chevronRight, contentDescription = null, tint = Muted)
     }
 }

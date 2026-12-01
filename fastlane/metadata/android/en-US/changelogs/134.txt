@@ -1,1 +1,0 @@
-Picking your car for "Start scanning when my car connects" is now a drop-down instead of a long list.

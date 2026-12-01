@@ -142,7 +142,7 @@ fun FlightsDialog(
                             label = { Text("To (optional)") }, supportingText = { Text(Airports.find(context, to)?.label ?: "e.g. JFK") },
                         )
                     }
-                    Text("Expected on", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                    Text("Expected on", style = MaterialTheme.typography.labelMedium, color = Muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(onClick = { picking = "first" }, modifier = Modifier.weight(1f)) { Text(firstDay.format(dayFormat)) }
                         Text("to")
@@ -150,7 +150,7 @@ fun FlightsDialog(
                     }
                     Text(
                         "Siren only follows the flight on these days, and starts afresh each day - handy for a flight that runs daily. A day runs until 4 am, so a late flight still counts.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodySmall, color = Muted,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { look() }, enabled = query.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Look up") }
@@ -168,7 +168,7 @@ fun FlightsDialog(
                             modifier = Modifier.weight(1f),
                         ) { Text("Track & notify") }
                     }
-                    if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall, color = Muted)
                     result?.let { f ->
                         FlightCard(f, Airports.find(context, from), Airports.find(context, to), onShowOnMap)
                     }
@@ -207,7 +207,7 @@ fun FlightsDialog(
                                     )
                                     TextButton(onClick = { Flights.untrack(context, t.id) }) { Text("Stop") }
                                 }
-                                if (t.daysText.isNotEmpty()) Text(t.daysText, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                if (t.daysText.isNotEmpty()) Text(t.daysText, style = MaterialTheme.typography.bodySmall, color = Muted)
                                 val today = Flights.tripDay()
                                 if (f != null && Flights.isActive(t, today)) FlightCard(f, Airports.find(context, t.from), Airports.find(context, t.to), onShowOnMap)
                                 else Text(
@@ -216,7 +216,7 @@ fun FlightsDialog(
                                         t.id in live -> "Not on the feed right now - checked every minute."
                                         else -> "Checking…"
                                     },
-                                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                                    style = MaterialTheme.typography.bodySmall, color = Muted,
                                 )
                             }
                         }
@@ -225,12 +225,12 @@ fun FlightsDialog(
                     HorizontalDivider()
                     Text(
                         "Live data from the free adsb.lol ADS-B feed (volunteer receivers, so remote areas and oceans can have gaps); " +
-                            "aircraft details from the FAA registry (if downloaded in Settings > Drones & aircraft)" +
+                            "aircraft details from the FAA registry (if downloaded in Settings > Aircraft, drones & radio)" +
                             (if (Prefs(LocalContext.current).hexdbLookups) " and hexdb.io. " else ". ") +
                             "Departure and arrival airports aren't broadcast by aircraft - enter them " +
                             "to see distance and time remaining. Tracked flights are checked every minute on their days, even when Siren isn't " +
                             "scanning, and are dropped after their last day.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodySmall, color = Muted,
                     )
                 }
             }
@@ -274,7 +274,7 @@ private fun FlightCard(f: LiveFlight, from: Airport?, to: Airport?, onShowOnMap:
             }
             Text(
                 listOfNotNull(f.registration, details.type ?: f.typeCode, details.owner).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = Color(0xFF90A4AE),
+                style = MaterialTheme.typography.bodySmall, color = Muted,
             )
             listOfNotNull(
                 details.year?.let { "built $it" },
@@ -282,10 +282,10 @@ private fun FlightCard(f: LiveFlight, from: Airport?, to: Airport?, onShowOnMap:
                 details.seats?.takeIf { it > 0 }?.let { "$it seat${if (it == 1) "" else "s"}" },
                 details.homeBase?.let { "based in $it" },
             ).takeIf { it.isNotEmpty() }?.let {
-                Text(it.joinToString(" · ").replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodySmall, color = Color(0xFF90A4AE))
+                Text(it.joinToString(" · ").replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodySmall, color = Muted)
             }
             details.registeredTo?.let {
-                Text("Registered to $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFF90A4AE))
+                Text("Registered to $it", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
             if (f.lat != null && f.lon != null) {
                 val away = me?.let { formatShortDistance(Odometer.distanceM(it.latitude, it.longitude, f.lat, f.lon)) + " from you · " }.orEmpty()
@@ -298,7 +298,7 @@ private fun FlightCard(f: LiveFlight, from: Airport?, to: Airport?, onShowOnMap:
             Row {
                 Text(
                     listOfNotNull(f.squawk?.let { "squawk $it" }, "ICAO ${f.hex.uppercase()}", f.secondsSinceSeen?.let { "seen %.0fs ago".format(it) }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = Muted,
                 )
                 Spacer(Modifier.weight(1f))
             }
@@ -343,12 +343,12 @@ fun AirDetailDialog(c: AirContact, onClose: () -> Unit, onShowOnMap: (lat: Doubl
                             "Registered to ${r.owner}" + if (r.police) " - a law-enforcement agency." else
                                 " - a city, county or state government, so possibly police, fire or rescue.",
                         )
-                        Text(listOf(r.tail, r.model).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        Text(listOf(r.tail, r.model).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                     if (hex != null) {
                         val f = live
                         if (f != null) FlightCard(f, null, null, onShowOnMap)
-                        else Text("Getting the latest from the feed…", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        else Text("Getting the latest from the feed…", style = MaterialTheme.typography.bodySmall, color = Muted)
                         Button(
                             onClick = {
                                 val query = f?.callsign?.trim()?.takeIf { it.isNotEmpty() } ?: hex.uppercase()
@@ -381,7 +381,7 @@ fun AirDetailDialog(c: AirContact, onClose: () -> Unit, onShowOnMap: (lat: Doubl
                         Text(
                             "Remote ID doesn't say who owns a drone. The serial number and model are the best clue: Skydio, BRINC and " +
                                 "\"drone as first responder\" programs are mostly police and fire.",
-                            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                            style = MaterialTheme.typography.bodySmall, color = Muted,
                         )
                     }
                     if (c.lat != null && c.lon != null) {
@@ -389,7 +389,7 @@ fun AirDetailDialog(c: AirContact, onClose: () -> Unit, onShowOnMap: (lat: Doubl
                     }
                     Text(
                         "First seen ${((System.currentTimeMillis() - c.firstSeen) / 60_000)} min ago",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodySmall, color = Muted,
                     )
                 }
             }

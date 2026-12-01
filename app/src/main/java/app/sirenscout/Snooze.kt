@@ -143,7 +143,7 @@ fun SnoozeButton() {
     Box {
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = if (left != null) Color(0xFFFFB300) else MaterialTheme.colorScheme.surfaceVariant,
+            color = if (left != null) Warn else MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier
                 .semantics {
                     contentDescription = when {

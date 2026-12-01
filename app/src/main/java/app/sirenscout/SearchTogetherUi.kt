@@ -53,7 +53,7 @@ fun SearchTogetherDialog(d: Detection, onDismiss: () -> Unit) {
                     OutlinedTextField(value = name, onValueChange = { name = it.take(24) }, label = { Text("Your name (others see it)") }, singleLine = true)
                 } else {
                     SessionDetails(s)
-                    Text(HOW_TO_JOIN, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Text(HOW_TO_JOIN, style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
         },
@@ -89,7 +89,7 @@ fun JoinSearchDialog(initialCode: String = "", onDismiss: () -> Unit) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 Text(
                     "Be on the same hotspot or Wi-Fi as the others. Scanning must be on for your phone to help find it.",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = Muted,
                 )
             }
         },
@@ -107,7 +107,7 @@ fun JoinSearchDialog(initialCode: String = "", onDismiss: () -> Unit) {
 private fun SessionDetails(s: SearchTogether.Session) {
     val peers by SearchTogether.peers.collectAsStateWithLifecycle()
     val estimate by SearchTogether.estimate.collectAsStateWithLifecycle()
-    Text("Code", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+    Text("Code", style = MaterialTheme.typography.labelMedium, color = Muted)
     Text(SearchTogether.pretty(s.code), fontFamily = FontFamily.Monospace, fontSize = 26.sp, fontWeight = FontWeight.Bold)
     val qr = remember(s.code) { qrBitmap(SearchTogether.joinLink(s.code)) }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -119,7 +119,7 @@ private fun SessionDetails(s: SearchTogether.Session) {
     }
     Text(
         "Others can scan this with their phone's camera to join (Siren must be installed), or type the code.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     Text(
         "Looking for: " + (s.target?.label ?: "waiting to hear from the others…"),
@@ -131,7 +131,7 @@ private fun SessionDetails(s: SearchTogether.Session) {
     )
     SearchTogether.activeLinks.forEach { link ->
         val st by link.state.collectAsStateWithLifecycle()
-        Text("${link.name}: $st", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        Text("${link.name}: $st", style = MaterialTheme.typography.bodySmall, color = Muted)
     }
     estimate?.let { Text("Combined estimate: ±${formatShortDistance(it.radiusM)} from ${it.readings} readings", style = MaterialTheme.typography.bodySmall) }
 }

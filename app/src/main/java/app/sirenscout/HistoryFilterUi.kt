@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -34,68 +36,37 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-/** History's search box, time-range chips (with a custom from / to) and alert-type chips. */
+/**
+ * History's search: one box (with "Ask" when the on-device AI is on), a Filters button that opens
+ * a panel with the time range, alert types and radio types, and the filters in use as chips you
+ * can remove with a tap.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun HistoryFilterBar(filter: HistoryFilter, shown: List<Detection>, onChange: (HistoryFilter) -> Unit) {
-    var customOpen by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (AiAsk.available(context)) HistoryAiRow(shown, onChange)
-        OutlinedTextField(
-            value = filter.query,
-            onValueChange = { onChange(filter.copy(query = it)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Search names, makers, addresses, alerts") },
-            trailingIcon = if (filter.query.isNotEmpty()) ({ TextButton(onClick = { onChange(filter.copy(query = "")) }) { Text("✕") } }) else null,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        )
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HistoryRange.entries.forEach { r ->
-                FilterChip(
-                    selected = filter.range == r,
-                    onClick = { if (r == HistoryRange.CUSTOM) customOpen = true else onChange(filter.copy(range = r)) },
-                    label = { Text(if (r == HistoryRange.CUSTOM && filter.range == r) customLabel(filter) else r.label) },
-                )
-            }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = filter.kinds.isEmpty(), onClick = { onChange(filter.copy(kinds = emptySet())) }, label = { Text("All alerts") })
-            HistoryKind.entries.forEach { k ->
-                FilterChip(
-                    selected = k in filter.kinds,
-                    onClick = { onChange(filter.copy(kinds = if (k in filter.kinds) filter.kinds - k else filter.kinds + k)) },
-                    label = { Text(k.label) },
-                )
-            }
-        }
-        if (filter.isActive) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Filtered", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.weight(1f))
-            TextButton(onClick = { onChange(HistoryFilter()) }) { Text("Reset filters") }
-        }
-    }
-    if (customOpen) CustomRangeDialog(filter, onDismiss = { customOpen = false }) { from, to ->
-        customOpen = false
-        onChange(filter.copy(range = HistoryRange.CUSTOM, customFrom = from, customTo = to))
-    }
-}
-
-/** Ask History in plain words ("police stuff yesterday afternoon"), and a summary of what's shown. */
-@Composable
-private fun HistoryAiRow(shown: List<Detection>, onChange: (HistoryFilter) -> Unit) {
+fun HistoryFilterBar(
+    filter: HistoryFilter,
+    shown: List<Detection>,
+    source: Source?,
+    onSource: (Source?) -> Unit,
+    onChange: (HistoryFilter) -> Unit,
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var question by remember { mutableStateOf("") }
+    val ai = AiAsk.available(context)
+    var panel by remember { mutableStateOf(false) }
+    var customOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var summarize by remember { mutableStateOf(false) }
+    val count = (if (filter.range != HistoryRange.ANY) 1 else 0) + filter.kinds.size + (if (source != null) 1 else 0)
+
     fun ask() {
-        val q = question.trim().takeIf { it.isNotEmpty() && !busy } ?: return
+        val q = filter.query.trim().takeIf { it.isNotEmpty() && !busy } ?: return
         busy = true; note = null
         scope.launch {
             note = try {
-                val answer = AiAsk.generate(context, AiPrompts.historyQuery(q, System.currentTimeMillis()))
-                AiPrompts.parseHistoryQuery(answer)?.let { onChange(it); "Filters set by the AI ${AiGuesser.MARK} - check them below." }
+                AiPrompts.parseHistoryQuery(AiAsk.generate(context, AiPrompts.historyQuery(q, System.currentTimeMillis())))
+                    ?.let { onChange(it); "Filters set by the AI ${AiGuesser.MARK} - check them below." }
                     ?: "The AI couldn't turn that into filters. Try naming a time or a kind of gear."
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -104,23 +75,101 @@ private fun HistoryAiRow(shown: List<Detection>, onChange: (HistoryFilter) -> Un
             busy = false
         }
     }
-    OutlinedTextField(
-        value = question,
-        onValueChange = { question = it },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        placeholder = { Text("Ask: \u201cpolice stuff yesterday afternoon\u201d") },
-        trailingIcon = { TextButton(enabled = !busy && question.isNotBlank(), onClick = ::ask) { Text(if (busy) "…" else "Ask") } },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { ask() }),
-    )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(note ?: "On-device AI ${AiGuesser.MARK}", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.weight(1f))
-        TextButton(enabled = shown.isNotEmpty(), onClick = { summarize = true }) { Text("Summarize these") }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = filter.query,
+                onValueChange = { onChange(filter.copy(query = it)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                leadingIcon = { androidx.compose.material3.Icon(UiIcons.search, contentDescription = null, tint = Muted) },
+                placeholder = { Text(if (ai) "Search or ask" else "Search") },
+                trailingIcon = when {
+                    ai && filter.query.isNotBlank() -> ({ TextButton(enabled = !busy, onClick = ::ask) { Text(if (busy) "…" else "Ask") } })
+                    filter.query.isNotEmpty() -> ({ androidx.compose.material3.IconButton(onClick = { onChange(filter.copy(query = "")) }) {
+                        androidx.compose.material3.Icon(UiIcons.close, contentDescription = "Clear search") } })
+                    else -> null
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (ai) ask() }),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+            )
+            androidx.compose.material3.FilledTonalButton(onClick = { panel = true }, modifier = Modifier.height(56.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)) {
+                androidx.compose.material3.Icon(UiIcons.filter, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                Text(if (count > 0) "Filters · $count" else "Filters")
+            }
+        }
+        note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
+        if (count > 0 || filter.query.isNotBlank()) androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (filter.range != HistoryRange.ANY) RemovableChip(if (filter.range == HistoryRange.CUSTOM) customLabel(filter) else filter.range.label) {
+                onChange(filter.copy(range = HistoryRange.ANY))
+            }
+            filter.kinds.forEach { k -> RemovableChip(k.label) { onChange(filter.copy(kinds = filter.kinds - k)) } }
+            source?.let { RemovableChip(it.label) { onSource(null) } }
+            TextButton(onClick = { onChange(HistoryFilter()); onSource(null) }) { Text("Clear all") }
+        }
+        if (ai && shown.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(UiIcons.sparkle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 6.dp))
+            Text("On-device AI", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f))
+            TextButton(onClick = { summarize = true }) { Text("Summarize these") }
+        }
+    }
+
+    if (panel) androidx.compose.material3.ModalBottomSheet(onDismissRequest = { panel = false }) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Filters", style = MaterialTheme.typography.titleLarge)
+            Text("When", style = MaterialTheme.typography.titleSmall)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HistoryRange.entries.forEach { r ->
+                    FilterChip(
+                        selected = filter.range == r,
+                        onClick = { if (r == HistoryRange.CUSTOM) customOpen = true else onChange(filter.copy(range = r)) },
+                        label = { Text(if (r == HistoryRange.CUSTOM && filter.range == r) customLabel(filter) else r.label) },
+                    )
+                }
+            }
+            Text("Kind of alert", style = MaterialTheme.typography.titleSmall)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HistoryKind.entries.forEach { k ->
+                    FilterChip(
+                        selected = k in filter.kinds,
+                        onClick = { onChange(filter.copy(kinds = if (k in filter.kinds) filter.kinds - k else filter.kinds + k)) },
+                        label = { Text(k.label) },
+                    )
+                }
+            }
+            Text("Heard on", style = MaterialTheme.typography.titleSmall)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Source.entries.forEach { src ->
+                    FilterChip(selected = source == src, onClick = { onSource(if (source == src) null else src) }, label = { Text(src.label) })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = { onChange(filter.copy(range = HistoryRange.ANY, kinds = emptySet())); onSource(null) },
+                    modifier = Modifier.weight(1f)) { Text("Clear") }
+                androidx.compose.material3.Button(onClick = { panel = false }, modifier = Modifier.weight(1f)) { Text("Show ${shown.size}") }
+            }
+        }
+    }
+    if (customOpen) CustomRangeDialog(filter, onDismiss = { customOpen = false }) { from, to ->
+        customOpen = false
+        onChange(filter.copy(range = HistoryRange.CUSTOM, customFrom = from, customTo = to))
     }
     if (summarize) AiAnswerDialog("Summary of ${shown.size} entries", onDismiss = { summarize = false }) { ctx ->
         historySummaryPrompt(ctx, shown, null, null)
     }
+}
+
+@Composable
+private fun RemovableChip(label: String, onRemove: () -> Unit) {
+    androidx.compose.material3.InputChip(
+        selected = true, onClick = onRemove, label = { Text(label) },
+        trailingIcon = { androidx.compose.material3.Icon(UiIcons.close, contentDescription = "Remove $label", modifier = Modifier.height(16.dp)) },
+    )
 }
 
 private val chipFormat = DateTimeFormatter.ofPattern("MMM d h:mm a")
@@ -165,7 +214,7 @@ private fun CustomRangeDialog(filter: HistoryFilter, onDismiss: () -> Unit, onDo
                     OutlinedButton(onClick = { picking = "toDate" }) { Text(to.format(dayFmt)) }
                     OutlinedButton(onClick = { picking = "toTime" }) { Text(to.format(timeFmt)) }
                 }
-                if (to < from) Text("“To” is before “From”: they'll be swapped.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                if (to < from) Text("“To” is before “From”: they'll be swapped.", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
         },
         confirmButton = {

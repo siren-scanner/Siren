@@ -61,7 +61,7 @@ fun WatchRuleDialog(from: Detection?, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     "Matching devices are shown and alert like built-in signatures, marked as your rule.",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = Muted,
                 )
                 if (from != null && from.source != Source.RF && AiAsk.available(context)) {
                     OutlinedButton(enabled = !aiBusy, onClick = {
@@ -79,7 +79,7 @@ fun WatchRuleDialog(from: Detection?, onDismiss: () -> Unit) {
                             aiBusy = false
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text(if (aiBusy) "Thinking…" else "Suggest a rule (on-device AI)") }
-                    aiNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+                    aiNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
                 }
                 WatchRule.Kind.entries.forEach { k ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -96,7 +96,7 @@ fun WatchRuleDialog(from: Detection?, onDismiss: () -> Unit) {
                 if (from?.source == Source.BLE && isAddress) {
                     Text(
                         "Many Bluetooth devices change their address every few minutes. A name rule is more reliable when there's a name.",
-                        style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300),
+                        style = MaterialTheme.typography.bodySmall, color = Warn,
                     )
                 }
                 OutlinedTextField(
@@ -132,14 +132,14 @@ fun WatchRuleList() {
     if (rules.isEmpty()) {
         Text(
             "Spotted local equipment that Siren doesn't know? Tap it, then Watch - or add a rule here.",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = Muted,
         )
     }
     rules.forEach { rule ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(rule.label, style = MaterialTheme.typography.bodyMedium)
-                Text("${rule.category.label} · ${rule.description}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("${rule.category.label} · ${rule.description}", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
             TextButton(onClick = { WatchRules.remove(rule.id) }) { Text("Remove") }
         }

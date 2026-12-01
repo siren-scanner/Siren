@@ -7,7 +7,7 @@ import java.io.File
 
 /**
  * The map pictures (tiles) kept on the phone so areas you've seen load without data. Capped at
- * the size chosen in Settings > Storage; the oldest go first when it's full.
+ * the size chosen in Settings > Data, AI & help; the oldest go first when it's full.
  */
 object MapCache {
     /** Choices for the cap, in MB. */

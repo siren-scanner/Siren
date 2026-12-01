@@ -1070,7 +1070,7 @@ class ScanService : Service() {
             val me = recentLocation()
             val clock = java.time.LocalTime.now().withNano(0).withSecond(0)
             when {
-                !prefs.airAircraft -> AirWatch.feedStatus.value = "Police aircraft check is off (Settings > Drones & aircraft)."
+                !prefs.airAircraft -> AirWatch.feedStatus.value = "Police aircraft check is off (Settings > Aircraft, drones & radio)."
                 me == null -> AirWatch.feedStatus.value = "Waiting for a location fix before checking for police aircraft."
                 // A lookup can stall (a connection opened as Wi-Fi comes up); give up after a minute
                 // rather than leave the check stuck for good.

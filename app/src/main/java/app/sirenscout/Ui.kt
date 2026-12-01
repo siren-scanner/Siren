@@ -98,7 +98,7 @@ fun Category?.color() = when (this) {
 
 @Composable
 fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme()) { FullScreenHost {
+    SirenThemeHost { FullScreenHost {
         val items by Detections.items.collectAsStateWithLifecycle()
         val status by Detections.status.collectAsStateWithLifecycle()
         // "Summarize each scan when I stop": remember when this scan started; when it stops with
@@ -317,7 +317,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                             "Asking an AI chatbot about your history (\u201cwhat kept showing up near me this week?\u201d)? Use Safe: online chatbots keep what you upload, and a Full export shows everywhere you've been.",
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        Text("Full export keeps everything - for your own records, or an AI model running on your own computer.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        Text("Full export keeps everything - for your own records, or an AI model running on your own computer.", style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                 },
                 confirmButton = {
@@ -351,25 +351,25 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
         }
 
         val tabChips: @Composable () -> Unit = {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilterChip(selected = tab == Tab.MATCHES, onClick = { tab = Tab.MATCHES }, label = { Text("Matches (${matches.size})") })
-                    FilterChip(selected = tab == Tab.ALL, onClick = { tab = Tab.ALL }, label = { Text("All nearby (${items.size})") })
-                    FilterChip(selected = tab == Tab.WITH_ME, onClick = { tab = Tab.WITH_ME }, label = { Text("With me (${visible.count { it.withYou != null }})") })
-                    FilterChip(selected = tab == Tab.AIR, onClick = { tab = Tab.AIR }, label = { Text("Air (${air.size})") })
-                    FilterChip(selected = tab == Tab.HISTORY, onClick = { tab = Tab.HISTORY }, label = { Text("History (${history.count { !hidden.hides(it) }})") })
-                }
+            if (tab == Tab.MATCHES || tab == Tab.ALL || tab == Tab.WITH_ME) NearbySwitch(
+                listOf(
+                    "Matches · ${matches.size}" to (tab == Tab.MATCHES),
+                    "All · ${items.size}" to (tab == Tab.ALL),
+                    "With me · ${visible.count { it.withYou != null }}" to (tab == Tab.WITH_ME),
+                ),
+            ) { i -> tab = listOf(Tab.MATCHES, Tab.ALL, Tab.WITH_ME)[i] }
+            else Text(
+                if (tab == Tab.AIR) "Drones & police aircraft" else "History",
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+            )
         }
         val tabInfo: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (tab == Tab.AIR) "${air.size} drones / police aircraft · tap for details"
-                        else "${shown.size} shown" + (if (everydayHidden > 0) " · $everydayHidden everyday hidden" else "") + " · tap for details, hold to hide",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.weight(1f),
+                        if (tab == Tab.AIR) "${air.size} nearby · tap for details"
+                        else "${shown.size} shown" + (if (everydayHidden > 0) " · $everydayHidden everyday hidden" else "") + " · hold one to hide it",
+                        style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f),
                     )
-                    if (!showMap) TextButton(onClick = { showMap = true }) { Text("Map") } // map view has List at the top
                     if (tab == Tab.HISTORY) {
                         TextButton(
                             onClick = { chooseExport = true },
@@ -387,15 +387,14 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 SnoozeButton()
-                TextButton(onClick = { showMap = false }) { Text("List") }
-                TextButton(onClick = { showMap = false; showSettings = true }) { SettingsLabel() }
                 if (status.running) Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = AlertRed)) { Text("Stop") }
                 else Button(onClick = onStart) { Text("Start") }
             }
         }
         val sourceRow: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (tab == Tab.HISTORY) HistoryFilterBar(historyFilter, shown) { historyFilter = it }
-            Row(
+            if (tab == Tab.HISTORY) HistoryFilterBar(historyFilter, shown, sourceFilter, { sourceFilter = it }) { historyFilter = it }
+            // Radio-type chips for the live lists only; History has them in its Filters panel.
+            if (tab == Tab.ALL) Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -420,8 +419,35 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
             }
         } }
 
-        Scaffold { padding ->
-            if (showMap) {
+        // Sideways while scanning (a dash mount): the driving view, unless turned off or left for now.
+        val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        var driveDismissed by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(status.running) { if (!status.running) driveDismissed = false }
+        val driving = landscape && status.running && !driveDismissed && !showMap && Prefs(context).drivingView
+        Scaffold(bottomBar = {
+            if (!driving) {
+            val section = when {
+                showMap -> HomeSection.MAP
+                tab == Tab.HISTORY -> HomeSection.HISTORY
+                tab == Tab.AIR -> HomeSection.AIR
+                else -> HomeSection.NEARBY
+            }
+            SirenBottomBar(section, air.size) { picked ->
+                when (picked) {
+                    HomeSection.NEARBY -> { showMap = false; if (tab == Tab.HISTORY || tab == Tab.AIR) tab = Tab.MATCHES }
+                    HomeSection.HISTORY -> { showMap = false; tab = Tab.HISTORY }
+                    HomeSection.MAP -> showMap = true
+                    HomeSection.AIR -> { showMap = false; tab = Tab.AIR }
+                    HomeSection.SETTINGS -> showSettings = true
+                }
+            }
+            }
+        }) { padding ->
+            if (driving) {
+                Box(Modifier.padding(padding)) {
+                    DriveScreen(active, status, visible.size, onMap = { showMap = true }, onExit = { driveDismissed = true }, onStop = onStop)
+                }
+            } else if (showMap) {
                 if (mapFull) FullScreenPage(onDismiss = { mapFull = false }) {
                     androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
                         DetectionMap(
@@ -436,7 +462,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                     if (located < shown.size) {
                         Text(
                             "${shown.size - located} detection(s) have no GPS fix and aren't shown.",
-                            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                            style = MaterialTheme.typography.bodySmall, color = Muted,
                         )
                     }
                 }
@@ -486,7 +512,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                                         headerRows = if (split <= 0.02f) 4 else 3,
                                     ) {
                                         // Map dragged shut: its alert bar is gone, so the banner shows here instead.
-                                        if (split <= 0.02f) item { AlertBanner(active, status.running) }
+                                        if (split <= 0.02f) item { StatusCard(active, status, visible.size, onDetails = { detailTarget = it }) }
                                         // The filters scroll away with the list.
                                         item { tabInfo() }
                                         item { sourceRow() }
@@ -514,8 +540,9 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    item { Header(status, onStart, onStop, onToggleSettings = { showSettings = !showSettings }) }
-                    item { AlertBanner(active, status.running) }
+                    item { Header(status, onStart, onStop) }
+                    // The status card belongs to Nearby; History and Air get the room for their own lists.
+                    if (tab != Tab.HISTORY && tab != Tab.AIR) item { StatusCard(active, status, visible.size, onDetails = { detailTarget = it }) { MarkAndWatch() } }
                     if (offerTour) item {
                         TourOffer(
                             onTake = { offerTour = false; Prefs(appContext).tourOffered = true; Onboarding.stage.value = Onboarding.Stage.TOUR },
@@ -531,12 +558,12 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                         }
                         item {
                             val feed by AirWatch.feedStatus.collectAsStateWithLifecycle()
-                            if (status.running && feed.isNotEmpty()) Text(feed, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            if (status.running && feed.isNotEmpty()) Text(feed, style = MaterialTheme.typography.bodySmall, color = Muted)
                         }
                         if (air.isEmpty()) item {
                             Text(
                                 if (status.running) "No drones or police aircraft around right now." else "Press Start to listen for drones and check for police aircraft.",
-                                style = MaterialTheme.typography.bodyMedium, color = Color.Gray,
+                                style = MaterialTheme.typography.bodyMedium, color = Muted,
                             )
                         }
                         items(air, key = { it.key }) { c ->
@@ -550,9 +577,9 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                             if (tab == Tab.HISTORY && m != null && Marks.around(d, m.time)) {
                                 // Around at the marked moment: outlined.
                                 Box(Modifier.border(2.dp, Color(0xFFFFB300), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(2.dp)) {
-                                    DetectionRow(d, now, onClick = { detailTarget = d }, onLongClick = { hideTarget = d })
+                                    DeviceRow(d, now, onClick = { detailTarget = d }, onLongClick = { hideTarget = d })
                                 }
-                            } else DetectionRow(d, now, onClick = { detailTarget = d }, onLongClick = { hideTarget = d })
+                            } else DeviceRow(d, now, onClick = { detailTarget = d }, onLongClick = { hideTarget = d })
                         }
                     }
                 }
@@ -580,7 +607,7 @@ private fun AirRow(c: AirContact, now: Long, onClick: () -> Unit) {
             Box(Modifier.width(6.dp).fillMaxHeight().background(airColor(c.kind)))
             Column(Modifier.padding(12.dp)) {
                 Text(c.title, style = MaterialTheme.typography.titleMedium)
-                Text(c.kind.label + " · " + c.detail, style = MaterialTheme.typography.bodySmall, color = Color(0xFF90A4AE))
+                Text(c.kind.label + " · " + c.detail, style = MaterialTheme.typography.bodySmall, color = Muted)
                 Text(
                     listOfNotNull(
                         c.distanceM?.let { formatShortDistance(it) + " away" },
@@ -591,11 +618,11 @@ private fun AirRow(c: AirContact, now: Long, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 c.operatorLat?.let { _ ->
-                    Text("Operator position broadcast - tap for details", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Text("Operator position broadcast - tap for details", style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
                 Text(
                     (c.rssi?.let { "$it dBm · " } ?: "") + "seen ${((now - c.lastSeen) / 1000).coerceAtLeast(0)}s ago",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = Muted,
                 )
             }
         }
@@ -614,18 +641,17 @@ fun airColor(kind: AirContact.Kind) = when (kind) {
 }
 
 @Composable
-private fun Header(status: ScanStatus, onStart: () -> Unit, onStop: () -> Unit, onToggleSettings: () -> Unit) {
+private fun Header(status: ScanStatus, onStart: () -> Unit, onStop: () -> Unit) {
     val context = LocalContext.current
     val locationOn = remember(status.running) {
         context.getSystemService(LocationManager::class.java)?.let(LocationManagerCompat::isLocationEnabled) ?: true
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             SnoozeButton()
-            TextButton(onClick = onToggleSettings) { SettingsLabel() }
             if (status.running) {
-                Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = AlertRed)) { Text("Stop") }
+                Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = AlertRed, contentColor = Color.White)) { Text("Stop") }
             } else {
                 Button(onClick = onStart) { Text("Start") }
             }
@@ -633,63 +659,25 @@ private fun Header(status: ScanStatus, onStart: () -> Unit, onStop: () -> Unit, 
         if (!locationOn) {
             Text(
                 "Location services are off - Android hides Bluetooth and Wi-Fi scan results until they're on.",
-                color = Color(0xFFFFB300), style = MaterialTheme.typography.bodySmall,
+                color = Warn, style = MaterialTheme.typography.bodySmall,
             )
-        }
-        if (status.running) {
-            val style = MaterialTheme.typography.bodySmall
-            Text("BLE: ${status.ble}", style = style)
-            Text("Bluetooth: ${status.classic}", style = style)
-            Text("Wi-Fi: ${status.wifi}", style = style)
-            Text("RF: ${status.rf}", style = style)
-            val watching by PlaceWatch.state.collectAsStateWithLifecycle()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val ctx = LocalContext.current
-                TextButton(onClick = {
-                    ctx.startService(Intent(ctx, ScanService::class.java).setAction(ScanService.ACTION_MARK))
-                    android.widget.Toast.makeText(ctx, "Moment marked - find it in History", android.widget.Toast.LENGTH_SHORT).show()
-                }, contentPadding = PaddingValues(0.dp)) { Text("Mark this moment") }
-                // Side by side while not watching; the watch card needs the full width.
-                if (watching == null) { Spacer(Modifier.width(24.dp)); PlaceWatchSection() }
-            }
-            if (watching != null) PlaceWatchSection()
         }
     }
 }
 
+/** Under the quiet card while scanning: mark this moment, and watch this place. */
 @Composable
-private fun AlertBanner(active: List<Detection>, running: Boolean) {
-    val strongest = AlertHeadline.lead(active)
-    val cars by PoliceCars.groups.collectAsStateWithLifecycle()
-    val emergency = AlertHeadline.isEmergency(strongest?.signature?.category)
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                strongest == null -> MaterialTheme.colorScheme.surfaceVariant
-                emergency -> AlertRed
-                else -> strongest.signature?.category.color()
-            }
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            if (strongest == null) {
-                Text(
-                    if (running) "No emergency equipment detected" else "Not scanning",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            } else {
-                Text(
-                    AlertHeadline.title(active).orEmpty(),
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White,
-                )
-                val where = if (strongest.source == Source.RF) strongest.id else "${strongest.rssi} dBm, ${away(distanceText(strongest))}"
-                Text("${strongest.signature?.label} - $where", color = Color.White)
-                AlertHeadline.others(active)?.let { Text(it, color = Color.White) }
-                for (car in cars) Text("Possible police vehicle: ${car.label}", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-        }
+private fun MarkAndWatch() {
+    val watching by PlaceWatch.state.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = {
+            ctx.startService(Intent(ctx, ScanService::class.java).setAction(ScanService.ACTION_MARK))
+            android.widget.Toast.makeText(ctx, "Moment marked - find it in History", android.widget.Toast.LENGTH_SHORT).show()
+        }, contentPadding = PaddingValues(0.dp)) { Text("Mark this moment") }
+        if (watching == null) { Spacer(Modifier.width(24.dp)); PlaceWatchSection() }
     }
+    if (watching != null) PlaceWatchSection()
 }
 
 private enum class Tab { MATCHES, ALL, WITH_ME, AIR, HISTORY }
@@ -704,65 +692,6 @@ internal fun ago(now: Long, time: Long): String {
             .format(java.util.Date(time))
     }
 }
-
-@OptIn(ExperimentalFoundationApi::class) // combinedClickable, for press-and-hold to hide
-@Composable
-private fun DetectionRow(d: Detection, now: Long, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val sig = d.signature
-    val stale = now - d.lastSeen > Detections.ACTIVE_WINDOW_MS
-    Card(modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(6.dp).fillMaxHeight().background(sig?.category.color()))
-            Column(Modifier.padding(12.dp).weight(1f)) {
-                Text(
-                    d.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (stale) Color.Gray else Color.Unspecified,
-                )
-                if (sig != null && d.name != null) Text(d.name, style = MaterialTheme.typography.bodyMedium)
-                d.withYou?.let {
-                    Text("With you ${formatWithYou(it)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF4FC3F7))
-                }
-                AiGuesser.lookup(d)?.let {
-                    if (it.category == "unknown") {
-                        // Asked, but it couldn't tell: say so, so it's clear the AI did look (details has its reasoning).
-                        Text("AI: not sure", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                    } else {
-                        Text(
-                            "${it.label} ${AiGuesser.MARK} · ${it.category.replace('_', ' ')}, ${it.confidence}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (it.isOfficial) Color(0xFFFF8A65) else Color(0xFFB39DDB),
-                        )
-                    }
-                }
-                d.guessLine?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFF90A4AE)) }
-                // Flagged devices get their distance coloured: green far … red very close.
-                val closeness = if (sig != null && d.source != Source.RF && now - d.lastSeen < 30_000) closenessArgb(distanceMeters(d)) else null
-                Text(
-                    androidx.compose.ui.text.buildAnnotatedString {
-                        append(
-                            d.source.label + (WifiBands.band(d.id)?.takeIf { d.source == Source.WIFI }?.let { " $it" } ?: "") +
-                                " · ${d.id}" + if (d.source != Source.RF) " · ${if (d.rssi < 0) "${d.rssi} dBm" else "no signal reading"} · " else "",
-                        )
-                        if (d.source != Source.RF) {
-                            if (closeness != null) withStyle(androidx.compose.ui.text.SpanStyle(color = Color(closeness), fontWeight = FontWeight.Bold)) { append(distanceText(d)) }
-                            else append(distanceText(d))
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    "seen ${ago(now, d.lastSeen)} · ${d.count}×" + (sig?.let { " · ${it.category.label} · ${it.confidence.name.lowercase()} confidence" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
-                )
-                if (sig != null && sig.note.isNotEmpty()) {
-                    Text(sig.note, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                }
-            }
-        }
-    }
-}
-
 
 @Composable
 internal fun HideDialog(d: Detection, onDismiss: () -> Unit) {
@@ -785,7 +714,7 @@ internal fun HideDialog(d: Detection, onDismiss: () -> Unit) {
                     }
                     Text(
                         "Trackers can change their address, so muting the type stops repeat alerts from your own.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodySmall, color = Muted,
                     )
                 }
                 TextButton(onClick = { Hidden.hideDevice(d); onDismiss() }) {
@@ -798,7 +727,7 @@ internal fun HideDialog(d: Detection, onDismiss: () -> Unit) {
                     }
                     if (d.source == Source.WIFI) Text(
                         "Catches every network one router broadcasts, including unnamed ones.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodySmall, color = Muted,
                     )
                 }
                 if (d.name != null) {
@@ -808,7 +737,7 @@ internal fun HideDialog(d: Detection, onDismiss: () -> Unit) {
                     Text(
                         if (d.source == Source.WIFI) "Covers every band and access point of this network."
                         else "Better for watches and phones, which change their Bluetooth address.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodySmall, color = Muted,
                     )
                 }
             }
@@ -838,7 +767,7 @@ internal fun HiddenList() {
     if (rules.devices.isEmpty() && rules.names.isEmpty() && rules.prefixes.isEmpty()) {
         Text(
             "Nothing hidden. Press and hold a device in the list to hide it.",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = Muted,
         )
     }
     rules.prefixes.sorted().forEach { prefix ->
@@ -860,7 +789,7 @@ private fun HiddenEntry(title: String, detail: String, button: String = "Unhide"
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         TextButton(onClick = onUnhide) { Text(button) }
     }
@@ -872,7 +801,7 @@ internal fun AutoEnableSettings(prefs: Prefs) {
     Text(
         "When you press Start, and when you come back to the app while scanning, Siren asks " +
             "Android to turn these on. Decline a prompt and it won't ask again until the next Start.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     AutoSwitch("Bluetooth", "Needed for most police equipment.", prefs.autoBluetooth) { prefs.autoBluetooth = it }
     AutoSwitch("Location", "Android hides scan results while Location is off.", prefs.autoLocation) { prefs.autoLocation = it }
@@ -893,8 +822,8 @@ internal fun AutoSwitch(
     var on by remember { mutableStateOf(initial) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (locked != null) Color.Gray else Color.Unspecified)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text(title, color = if (locked != null) Muted else Color.Unspecified)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Switch(checked = locked ?: on, onCheckedChange = { on = it; onChange(it) }, enabled = locked == null)
     }
@@ -984,7 +913,7 @@ internal fun BackupButtons() {
     }
     Text(
         "Saves settings, hidden devices, ${if (AiEngine.AVAILABLE_IN_BUILD) "AI identifications " else ""}and history to a file you choose. Use it before reinstalling or to move to a new phone.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
 }
 
@@ -1033,7 +962,7 @@ internal fun DataShareButtons() {
                     Choice("History, with where things were seen", withHistory) { withHistory = it }
                     Text(
                         "History shows where you've been, so only share it with a phone you trust.",
-                        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                        style = MaterialTheme.typography.bodySmall, color = Muted,
                     )
                 }
             },
@@ -1082,7 +1011,7 @@ internal fun DataShareButtons() {
     Text(
         "Send what this phone has learned - ${if (AiEngine.AVAILABLE_IN_BUILD) "AI identifications, " else ""}hidden devices, watch rules - to another phone with Siren, " +
             "through Quick Share or a message. On that phone, tap Add shared data and pick the file (Quick Share saves to Downloads).",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
 }
 
@@ -1121,7 +1050,7 @@ internal fun PhoneSyncSettings() {
     Text("Sync with another phone", style = MaterialTheme.typography.bodyLarge)
     Text(
         "Enter the address and code the other phone shows. Then every 10 minutes while scanning, this phone sends its data there and adds the other phone's here.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     OutlinedTextField(
         value = partner, onValueChange = { partner = it.trim(); prefs.syncPartner = partner },
@@ -1171,7 +1100,7 @@ internal fun DiagnosticsButtons() {
         Text(
             if (reports.isEmpty()) "No crashes recorded."
             else "${reports.size} crash report(s) saved, latest ${reports.first().name.removePrefix("crash-").removeSuffix(".txt")}.",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f),
         )
         if (reports.isNotEmpty()) {
             TextButton(onClick = { CrashReports.deleteAll(context); reports = emptyList() }) { Text("Delete") }
@@ -1179,7 +1108,7 @@ internal fun DiagnosticsButtons() {
     }
     Text(
         "If something isn't working, share the activity log. Neither contains locations or detections.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     HorizontalDivider()
 }
@@ -1201,7 +1130,7 @@ private fun UpdateDialog(update: Updater.Update, onDismiss: () -> Unit) {
                         !Updater.canInstall(context) -> "First, allow Siren to install apps: tap Allow, switch it on, then come back and tap Update."
                         else -> "Android will ask you to confirm. Your data is kept."
                     },
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = Muted,
                 )
             }
         },
@@ -1239,7 +1168,7 @@ internal fun UpdateSettings(prefs: Prefs) {
     Text("Updates", style = MaterialTheme.typography.titleSmall)
     Text(
         "Version ${appVersion(context)}. New versions come from your laptop over Tailscale - keep the Tailscale app connected.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     OutlinedTextField(
         value = url, onValueChange = { url = it; prefs.updateUrl = it },
@@ -1277,10 +1206,10 @@ private fun ScanHealthPanel() {
     }
     val start = ScanHealth.startedAt
     if (start == null) {
-        Text("Scan health appears here while scanning.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        Text("Scan health appears here while scanning.", style = MaterialTheme.typography.bodySmall, color = Muted)
         return
     }
-    val warn = Color(0xFFFFB300)
+    val warn = Warn
     val running = now - start
     val ble = ScanHealth.blePerMinute(now)
     val classic = ScanHealth.classicPerMinute(now)
@@ -1309,7 +1238,7 @@ private fun ScanHealthPanel() {
             }
             Text(
                 if (problems.isEmpty()) "Problems: none" else "Problems: " + problems.joinToString("; "),
-                style = style, color = if (problems.isEmpty()) Color.Gray else warn,
+                style = style, color = if (problems.isEmpty()) Muted else warn,
             )
         }
     }
@@ -1320,7 +1249,7 @@ internal fun BandSwitch(title: String, detail: String, checked: Boolean, onChang
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }
@@ -1350,7 +1279,7 @@ internal fun CarDisplaySettings(prefs: Prefs) {
             Text("Show Siren in another screen's browser")
             Text(
                 "Serves a live page from this phone to devices on its hotspot or USB tethering, such as a car's browser. Starts when you press Start.",
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                style = MaterialTheme.typography.bodySmall, color = Muted,
             )
         }
         Switch(checked = on, onCheckedChange = {
@@ -1367,24 +1296,24 @@ internal fun CarDisplaySettings(prefs: Prefs) {
             onWifi,
         ) { onWifi = it; prefs.carOnWifi = it; CarDisplay.allowWifi = it }
         if (!status.running) {
-            Text("Press Start, then open one of these addresses:", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300))
+            Text("Press Start, then open one of these addresses:", style = MaterialTheme.typography.bodySmall, color = Warn)
         } else {
-            Text("Open one of these in the other screen's browser:", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text("Open one of these in the other screen's browser:", style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         if (addresses.isEmpty()) {
             Text(
                 "No local network yet. Turn on this phone's hotspot (or USB tethering) and connect the car to it.",
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                style = MaterialTheme.typography.bodySmall, color = Muted,
             )
         }
         addresses.forEach { (kind, ip) ->
             Column {
-                Text(kind, style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+                Text(kind, style = MaterialTheme.typography.labelMedium, color = Muted)
                 Text("http://$ip:${CarDisplay.PORT}/$code", style = MaterialTheme.typography.bodyLarge)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Secret code: $code", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = Modifier.weight(1f))
+            Text("Secret code: $code", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 code = CarDisplay.newCode()
                 prefs.carCode = code
@@ -1404,7 +1333,7 @@ internal fun CarDisplaySettings(prefs: Prefs) {
                 else -> "The page starts when you press Start."
             },
             style = MaterialTheme.typography.bodySmall,
-            color = if (serving) Color(0xFF66BB6A) else Color(0xFFFFB300),
+            color = if (serving) Good else Warn,
         )
     }
     HorizontalDivider()
@@ -1432,7 +1361,7 @@ internal fun LocationColorSetting() {
                         .background(Color(argb))
                         .combinedClickable(onClick = { LocationMarker.set(context, argb) }),
                 )
-                Text(name, style = MaterialTheme.typography.labelSmall, color = if (selected) Color.Unspecified else Color.Gray)
+                Text(name, style = MaterialTheme.typography.labelSmall, color = if (selected) Color.Unspecified else Muted)
             }
         }
     }
@@ -1462,7 +1391,7 @@ private fun PlaceWatchSection() {
                 Text(
                     "${s.new.size} new · ${gone.size} gone · ${s.back.size} back (${s.baseline.size} learned) · tap for the list",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (s.new.isNotEmpty()) Color(0xFFFFB300) else Color.Unspecified,
+                    color = if (s.new.isNotEmpty()) Warn else Color.Unspecified,
                 )
             }
         }
@@ -1506,9 +1435,9 @@ private fun PlaceWatchRow(title: String, detail: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
-        Text("\u203A", style = MaterialTheme.typography.titleLarge, color = Color.Gray)
+        Text("\u203A", style = MaterialTheme.typography.titleLarge, color = Muted)
     }
 }
 
@@ -1519,7 +1448,7 @@ private fun MarksRow(shown: List<Detection>) {
     val marks by Marks.marks.collectAsStateWithLifecycle()
     val selected by Marks.selected.collectAsStateWithLifecycle()
     if (marks.isEmpty()) {
-        Text("Tip: Mark this moment (under the scan status, or on Siren's notification) saves the time and place, to open this log there later.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        Text("Tip: Mark this moment (under the scan status, or on Siren's notification) saves the time and place, to open this log there later.", style = MaterialTheme.typography.bodySmall, color = Muted)
         return
     }
     val fmt = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT) }
@@ -1587,7 +1516,7 @@ private fun SplitList(
         top()
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Tap a device:", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("Tap a device:", style = MaterialTheme.typography.bodySmall, color = Muted)
                 FilterChip(selected = toMap, onClick = { toMap = true; Prefs(context).splitTapShowsOnMap = true }, label = { Text("Show on map") })
                 FilterChip(selected = !toMap, onClick = { toMap = false; Prefs(context).splitTapShowsOnMap = false }, label = { Text("Open details") })
             }
@@ -1601,9 +1530,9 @@ private fun SplitList(
             }
             if (d.uid == pinned) {
                 Box(Modifier.border(2.dp, Color(0xFF00B8D4), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(2.dp)) {
-                    DetectionRow(d, now, onClick = onClick, onLongClick = { onHide(d) })
+                    DeviceRow(d, now, onClick = onClick, onLongClick = { onHide(d) })
                 }
-            } else DetectionRow(d, now, onClick = onClick, onLongClick = { onHide(d) })
+            } else DeviceRow(d, now, onClick = onClick, onLongClick = { onHide(d) })
         }
     }
 }

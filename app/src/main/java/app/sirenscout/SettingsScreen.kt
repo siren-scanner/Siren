@@ -1,7 +1,11 @@
 package app.sirenscout
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 private enum class SettingsPage(val title: String, val summary: String) {
+    APPEARANCE("Appearance", "Themes: Navy, Midnight, Daylight, high contrast, auto day / night"),
     ALERTS("Alerts", "Sounds, signal strength, police following you, unknown trackers"),
     CAMERAS("Cameras", "Plate readers, speed and red-light cameras on the map and alert distance"),
     POLICE("Police call data", "Traffic-stop hotspots and live police calls from cities' open data, US fatal crashes"),
@@ -59,10 +64,47 @@ private enum class SettingsPage(val title: String, val summary: String) {
     HELP("Help & diagnostics", "User manual, what's new, scan health, logs and crash reports"),
 }
 
+/** The menu: a few groups, each showing one or more sections on its page. */
+private enum class SettingsGroup(val title: String, val summary: String, val icon: () -> androidx.compose.ui.graphics.vector.ImageVector, val pages: List<SettingsPage>) {
+    APPEARANCE("Appearance", "Themes, day / night", { UiIcons.palette }, listOf(SettingsPage.APPEARANCE)),
+    ALERTS("Alerts", "Sounds, voice, what notifies you", { UiIcons.bell }, listOf(SettingsPage.ALERTS)),
+    SCANNING("Scanning & car", "Start with your car, car display, battery", { UiIcons.car }, listOf(SettingsPage.SCANNING, SettingsPage.CAR)),
+    MAP("Map & cameras", "Plate readers, speed cameras, map", { UiIcons.map }, listOf(SettingsPage.CAMERAS, SettingsPage.MAP)),
+    POLICE("Police & crash data", "City feeds, crime spots, US fatal crashes", { UiIcons.shield }, listOf(SettingsPage.POLICE)),
+    AIR("Aircraft, drones & radio", "Police aircraft, Remote ID, RF dongle", { UiIcons.air }, listOf(SettingsPage.AIR, SettingsPage.RADIO)),
+    TOGETHER("Search together", "Your name, mesh radio, searching as a group", { UiIcons.people }, listOf(SettingsPage.TOGETHER)),
+    RULES("Watch rules & hidden", "Your own rules, hidden and muted devices", { UiIcons.hidden }, listOf(SettingsPage.RULES)),
+    DATA("Data, AI & help", "Storage, backup, on-device AI, manual", { UiIcons.list }, listOf(SettingsPage.STORAGE, SettingsPage.DATA, SettingsPage.AI, SettingsPage.HELP));
+
+    fun visiblePages() = pages.filter { it != SettingsPage.AI || AiEngine.AVAILABLE_IN_BUILD }
+}
+
+@Composable
+private fun SettingsGroupRow(g: SettingsGroup, isNew: Boolean, onOpen: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, shape)
+            .then(SirenTheme.colors.panelBorder?.let { Modifier.border(1.dp, it, shape) } ?: Modifier)
+            .clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) { androidx.compose.material3.Icon(g.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(g.title, style = MaterialTheme.typography.titleMedium)
+            Text(g.summary, style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
+        if (isNew) NewDot()
+        androidx.compose.material3.Icon(UiIcons.chevronRight, contentDescription = null, tint = Muted)
+    }
+}
+
 /** Settings as a menu of sections, each opening its own page, instead of one long list. */
 @Composable
 fun SettingsScreen(onClose: () -> Unit) {
-    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    var group by rememberSaveable { mutableStateOf<SettingsGroup?>(null) }
     var showManual by remember { mutableStateOf(false) }
     if (showManual) ManualDialog(onClose = { showManual = false })
     var showNotes by remember { mutableStateOf(false) }
@@ -70,15 +112,17 @@ fun SettingsScreen(onClose: () -> Unit) {
 
     FullScreenPage(onDismiss = onClose) {
         // Back goes from a section to the menu, and from the menu out of Settings.
-        BackHandler { if (page != null) page = null else onClose() }
+        BackHandler { if (group != null) group = null else onClose() }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(Modifier.padding(start = 4.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (page != null) TextButton(onClick = { page = null }) { Text("←", style = MaterialTheme.typography.titleLarge) }
+                    if (group != null) androidx.compose.material3.IconButton(onClick = { group = null }) {
+                        androidx.compose.material3.Icon(UiIcons.back, contentDescription = "Back")
+                    }
                     Text(
-                        page?.title ?: "Settings",
+                        group?.title ?: "Settings",
                         style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.weight(1f).padding(start = if (page == null) 12.dp else 0.dp),
+                        modifier = Modifier.weight(1f).padding(start = if (group == null) 12.dp else 0.dp),
                     )
                     TextButton(onClick = onClose) { Text("Done") }
                 }
@@ -86,28 +130,43 @@ fun SettingsScreen(onClose: () -> Unit) {
                 // The menu keeps its own place; each section opens at the top. (One shared scroll
                 // position left the menu scrolled down after backing out of a long section.)
                 val menuScroll = rememberScrollState()
-                val pageScroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
+                val pageScroll = remember(group) { androidx.compose.foundation.ScrollState(0) }
                 Column(
-                    Modifier.verticalScroll(if (page == null) menuScroll else pageScroll).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp),
+                    Modifier.verticalScroll(if (group == null) menuScroll else pageScroll).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    when (page) {
-                        null -> SettingsPage.entries.filter { it != SettingsPage.AI || AiEngine.AVAILABLE_IN_BUILD }.forEach { p ->
-                            val dotContext = LocalContext.current
-                            remember { NewDots.load(dotContext) }
-                            val newHere by NewDots.unseen.collectAsStateWithLifecycle()
-                            Column(
-                                Modifier.fillMaxWidth().clickable { NewDots.opened(dotContext, p.name); page = p }.padding(vertical = 10.dp),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(p.title, style = MaterialTheme.typography.titleMedium)
-                                    // A blue dot until opened: something new here since the last update.
-                                    if (p.name in newHere) NewDot(Modifier.padding(start = 8.dp))
-                                }
-                                Text(p.summary, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                            }
-                            HorizontalDivider()
+                    val dotContext = LocalContext.current
+                    remember { NewDots.load(dotContext) }
+                    val newHere by NewDots.unseen.collectAsStateWithLifecycle()
+                    val g = group
+                    if (g == null) SettingsGroup.entries.forEach { grp ->
+                        val pages = grp.visiblePages()
+                        if (pages.isEmpty()) return@forEach
+                        SettingsGroupRow(grp, pages.any { it.name in newHere }) {
+                            pages.forEach { NewDots.opened(dotContext, it.name) }
+                            group = grp
                         }
+                    } else {
+                        val pages = g.visiblePages()
+                        pages.forEachIndexed { i, p ->
+                            if (pages.size > 1) {
+                                if (i > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                                Text(p.title, style = MaterialTheme.typography.titleLarge)
+                            }
+                            SettingsBody(p, onClose, onManual = { showManual = true }, onNotes = { showNotes = true })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One section's settings (several sections can share a page; see SettingsGroup). */
+@Composable
+private fun SettingsBody(page: SettingsPage, onClose: () -> Unit, onManual: () -> Unit, onNotes: () -> Unit) {
+    when (page) {
+                        SettingsPage.APPEARANCE -> AppearanceSettings()
                         SettingsPage.ALERTS -> AlertSettings()
                         SettingsPage.CAMERAS -> CameraSettings()
                         SettingsPage.POLICE -> {
@@ -162,7 +221,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                             OutlinedButton(onClick = { AppShare.share(context) }, modifier = Modifier.fillMaxWidth()) { Text("Share Siren") }
                             Text(
                                 "Sends this installed copy (${appVersion(context)}) through Android's share menu - Quick Share, Bluetooth, a messaging app. The other phone installs it from the file.",
-                                style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                                style = MaterialTheme.typography.bodySmall, color = Muted,
                             )
                             if (SELF_UPDATES) {
                                 HorizontalDivider()
@@ -174,19 +233,15 @@ fun SettingsScreen(onClose: () -> Unit) {
                         }
                         SettingsPage.AI -> AiSettings()
                         SettingsPage.HELP -> {
-                            OutlinedButton(onClick = { showManual = true }, modifier = Modifier.fillMaxWidth()) { Text("User manual") }
-                            OutlinedButton(onClick = { showNotes = true }, modifier = Modifier.fillMaxWidth()) { Text("What's new") }
+                            OutlinedButton(onClick = { onManual() }, modifier = Modifier.fillMaxWidth()) { Text("User manual") }
+                            OutlinedButton(onClick = { onNotes() }, modifier = Modifier.fillMaxWidth()) { Text("What's new") }
                             OutlinedButton(onClick = { onClose(); Onboarding.stage.value = Onboarding.Stage.TOUR }, modifier = Modifier.fillMaxWidth()) { Text("Take the tour") }
                             OutlinedButton(onClick = { onClose(); Onboarding.stage.value = Onboarding.Stage.SETUP }, modifier = Modifier.fillMaxWidth()) { Text("Run setup again") }
                             SuggestButtons()
                             Credits()
                             DiagnosticsButtons()
                         }
-                    }
-                }
-            }
-        }
-    }
+                        }
 }
 
 @Composable
@@ -195,7 +250,7 @@ internal fun SettingRow(title: String, detail: String, checked: Boolean, enabled
     Row(Modifier.clickable(enabled = enabled) { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
@@ -224,7 +279,7 @@ private fun AlertSettings() {
         onValueChange = { rssi = it },
         onValueChangeFinished = { prefs.rssiThreshold = rssi.roundToInt() },
     )
-    Text("Weaker matches are still listed, just without an alert. Applies the next time you press Start.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+    Text("Weaker matches are still listed, just without an alert. Applies the next time you press Start.", style = MaterialTheme.typography.bodySmall, color = Muted)
     HorizontalDivider()
 
     var routersAlone by remember { mutableStateOf(prefs.routersAlone) }
@@ -297,7 +352,7 @@ private fun CameraSettings() {
         Text(
             "Alert distance is set by Auto-optimize (Scanning): about 15 seconds before you reach a camera at your current speed " +
                 "(${formatShortDistance(150.0)} to ${formatShortDistance(500.0)}).",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = Muted,
         )
     } else {
         Text("Alert ${formatShortDistance(cameraAlert.toDouble())} before a camera")
@@ -334,14 +389,14 @@ private fun RadioSettings() {
         checked = if (auto) AutoTune.rfEnabled(context, prefs) else rfEnabled,
         enabled = !auto,
     ) { rfEnabled = it; prefs.rfEnabled = it }
-    Text("Changes apply the next time you press Start.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+    Text("Changes apply the next time you press Start.", style = MaterialTheme.typography.bodySmall, color = Muted)
     HorizontalDivider()
 
     Text("Band watch", style = MaterialTheme.typography.titleSmall)
     Text(
         "Sweeps the frequencies police and fire radios transmit on - not the towers - and alerts on a strong " +
             "transmitter nearby. Works anywhere in the US without entering frequencies.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     BandSwitch("700 MHz public safety (799-805 MHz)", "Public safety only. Many statewide and county digital systems.", band700) {
         band700 = it; prefs.band700 = it
@@ -370,7 +425,7 @@ private fun RadioSettings() {
     )
     Text(
         "Higher means only transmitters very close to you. Start around 15 dB and raise it if distant traffic sets it off.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     HorizontalDivider()
 
@@ -403,7 +458,7 @@ private fun RadioSettings() {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
     }
-    Text("Leave as 127.0.0.1 for a dongle plugged into this phone.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+    Text("Leave as 127.0.0.1 for a dongle plugged into this phone.", style = MaterialTheme.typography.bodySmall, color = Muted)
     Text("Tuner gain %.1f dB".format(gain))
     Slider(
         value = gain, valueRange = 0f..49.6f,
@@ -429,7 +484,7 @@ private fun AiSettings() {
             "Nothing is sent anywhere. Answers are marked ${AiGuesser.MARK} and are only suggestions - they never cause an alert. " +
             "With it on you also get: Ask and Summarize in History, What is this? in a device's details, Suggest a rule when " +
             "making a watch rule, and police-activity summaries (Police call data, and a searched place on the map).",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     SettingRow("Use on-device AI", "Off until you turn it on. Only works while $APP_NAME is open on screen - Android doesn't allow it in the background.", enabled) {
         enabled = it; prefs.aiEnabled = it
@@ -450,7 +505,7 @@ private fun AiSettings() {
     }
     HorizontalDivider()
     Text("Status: ${status?.text ?: "checking…"}")
-    if (activity.isNotEmpty()) Text(activity, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+    if (activity.isNotEmpty()) Text(activity, style = MaterialTheme.typography.bodySmall, color = Muted)
     // Only offer the download while the model is actually missing (or a download is under way).
     if (status == AiStatus.NeedsDownload || (status != AiStatus.Ready && download.isNotEmpty())) {
         OutlinedButton(
@@ -460,7 +515,7 @@ private fun AiSettings() {
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Download the AI model") }
-        if (download.isNotEmpty()) Text(download, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        if (download.isNotEmpty()) Text(download, style = MaterialTheme.typography.bodySmall, color = Muted)
     }
     HorizontalDivider()
     Text("${known.size} kinds of device identified so far. Each kind is only asked about once.", style = MaterialTheme.typography.bodySmall)
@@ -474,7 +529,7 @@ private fun AlertSoundSettings() {
     Text("How sounds play", style = MaterialTheme.typography.titleSmall)
     Text(
         "Siren's own sounds, played from the phone's speaker. Music in the car is lowered briefly so you can hear them.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     var throughCar by remember { mutableStateOf(prefs.soundThroughCar) }
     SettingRow(
@@ -532,7 +587,7 @@ private fun SuggestButtons() {
     Text(
         "Siren is open source (GPL-3.0). Suggestions, bug reports and new device signatures are welcome on its project page; " +
             "you can also change it for your own needs and share your version under the same license.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
 }
 
@@ -573,7 +628,7 @@ private fun Credits() {
         (if (BuildConfig.AUTHOR.isNotEmpty()) "Siren was created by ${BuildConfig.AUTHOR} and built with Claude, Anthropic's AI assistant."
         else "Siren was built with Claude, Anthropic's AI assistant.") +
             " Maps © OpenStreetMap contributors.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
 }
 
@@ -629,7 +684,7 @@ private fun AirSettings() {
         )
         Text(
             "Police aircraft further away still show in the Air tab, up to about 35 miles (55 km).",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = Muted,
         )
         SettingRow(
             "Show all aircraft",
@@ -659,7 +714,7 @@ private fun FatalCrashSettings() {
             "roads that have no city data. A separate download (about 3 MB, kept compressed). Places where more than one " +
             "person died show as crash spots on the map; single crashes show when you zoom in. The records are published " +
             "about a year and a half late, so the newest crashes aren't in it yet.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     if (installed) Text(
         "Downloaded · crashes from ${FatalCrashes.years(context) ?: "?"} · %.1f MB".format(FatalCrashes.sizeBytes(context) / 1e6),
@@ -669,7 +724,7 @@ private fun FatalCrashSettings() {
         if (done >= 0f) androidx.compose.material3.LinearProgressIndicator(progress = { done }, modifier = Modifier.fillMaxWidth())
         else androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
     }
-    message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(enabled = !busy, onClick = {
             busy = true; done = -1f; message = null
@@ -712,7 +767,7 @@ private fun AircraftDetailsSettings() {
         "Make, model, year built, engine, seats, owner and home base for every US-registered aircraft, from the FAA's public " +
             "registry. It's a separate download (about 8 MB, 21 MB on the phone) so Siren itself stays small; after that, " +
             "looking aircraft up needs no internet. Used in flight details and for aircraft on the map.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     if (installed) {
         Text(
@@ -724,7 +779,7 @@ private fun AircraftDetailsSettings() {
         if (done >= 0f) androidx.compose.material3.LinearProgressIndicator(progress = { done }, modifier = Modifier.fillMaxWidth())
         else androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
     }
-    message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(enabled = !busy, onClick = {
             busy = true; done = -1f; message = null
@@ -762,7 +817,7 @@ private fun AutoOffWarning() {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 "Bluetooth was switched off while scanning ($times time${if (times == 1) "" else "s"} this week)",
-                style = MaterialTheme.typography.titleSmall, color = Color(0xFFFFB300),
+                style = MaterialTheme.typography.titleSmall, color = Warn,
             )
             Text(
                 "If that wasn't you, your phone is probably turning Bluetooth off by itself when nothing is connected - Siren " +
@@ -789,7 +844,7 @@ private fun CameraBulkSection() {
         "Downloads every plate reader, speed and red-light camera within this distance now, so they're on the map and warn you " +
             "even with no signal. Refreshed weekly on Wi-Fi. Plate readers come from DeFlock's files (no location is sent); speed " +
             "and red-light cameras from OpenStreetMap, which only learns the area rounded to about 10 km.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     Text("Within ${if (miles) "${(km / 1.609f).roundToInt()} mi" else "${km.roundToInt()} km"} of where you are")
     Slider(
@@ -801,7 +856,7 @@ private fun CameraBulkSection() {
             Text(s.step, style = MaterialTheme.typography.bodySmall)
             androidx.compose.material3.LinearProgressIndicator(progress = { s.fraction }, modifier = Modifier.fillMaxWidth())
         }
-        is CameraBulk.State.Failed -> Text("Download failed: ${s.reason}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300))
+        is CameraBulk.State.Failed -> Text("Download failed: ${s.reason}", style = MaterialTheme.typography.bodySmall, color = Warn)
         is CameraBulk.State.Done -> Text(
             "${s.cameras} cameras downloaded" + if (s.speedSkipped) " (speed cameras skipped - the server was busy; next refresh)" else "",
             style = MaterialTheme.typography.bodySmall,
@@ -814,7 +869,7 @@ private fun CameraBulkSection() {
             )
         }
     }
-    Text("Camera storage: ${"%.1f".format(java.util.Locale.US, bytes / 1_000_000.0)} MB", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+    Text("Camera storage: ${"%.1f".format(java.util.Locale.US, bytes / 1_000_000.0)} MB", style = MaterialTheme.typography.bodySmall, color = Muted)
     OutlinedButton(
         enabled = state !is CameraBulk.State.Working,
         onClick = {
@@ -853,7 +908,7 @@ private fun CarStartSettings() {
         Text("Which is your car?", style = MaterialTheme.typography.bodyMedium)
         if (paired.isEmpty()) Text(
             "No paired Bluetooth devices yet - pair the phone with your car first (or allow Nearby devices for Siren).",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = Muted,
         )
         // A drop-down, so a long list of paired headphones, watches and speakers doesn't fill the page.
         if (paired.isNotEmpty()) {
@@ -888,7 +943,7 @@ private fun CarStartSettings() {
             }
             if (names.isEmpty()) Text(
                 "Nothing picked yet: scanning won't start by itself until you pick your car.",
-                style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300),
+                style = MaterialTheme.typography.bodySmall, color = Warn,
             )
         }
         SettingRow("Record the drive", "Saves the route of a scan the car started (Map > Layers > Drives), even if Record my drives is off.", record) {
@@ -904,13 +959,13 @@ private fun AlertNotifySettings() {
     Text("Alerts", style = MaterialTheme.typography.titleSmall)
     Text(
         "With both off, an alert makes no sound and no notification - it still shows in Siren's lists and on the map.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     var snoozeLen by remember { mutableStateOf(Snooze.minutesSetting(context)) }
     Text("Snooze length", style = MaterialTheme.typography.bodyMedium)
     Text(
         "Tapping the speaker on the main screen (or Snooze all on an alert) silences every alert for this long. Hold the speaker for other lengths.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
         Snooze.CHOICES.forEach { m ->
@@ -928,9 +983,9 @@ private fun AlertNotifySettings() {
                     if (Prefs(context).speakAlerts) Speaker.say(context, Speaker.spoken(kind.label))
                 }) { Text("Test") }
                 Spacer(Modifier.weight(1f))
-                Text("Sound", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("Sound", style = MaterialTheme.typography.bodySmall, color = Muted)
                 Switch(checked = sound, onCheckedChange = { sound = it; AlertNotify.setSound(context, kind, it) }, modifier = Modifier.padding(start = 6.dp, end = 14.dp))
-                Text("Notify", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("Notify", style = MaterialTheme.typography.bodySmall, color = Muted)
                 Switch(checked = notify, onCheckedChange = { notify = it; AlertNotify.setEnabled(context, kind, it) }, modifier = Modifier.padding(start = 6.dp))
             }
         }
@@ -947,13 +1002,13 @@ private fun MapTextSetting() {
     Text(
         "Vector draws street names as text, so they stay sharp at any zoom. OpenStreetMap is the classic map. Both use " +
             "OpenStreetMap data; heatmap and recorded drives are under Layers on the map.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     Text("Map text size", style = MaterialTheme.typography.titleSmall)
     Text(
         "Makes street and place names bigger. On the OpenStreetMap map the names are part of the map pictures, so " +
             "larger sizes there show less of the area at once and look a little softer.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
         MapText.SIZES.forEach { (value, label) ->
@@ -1032,21 +1087,21 @@ private fun PoliceDataSettings() {
                     " · updated ${f.updated} · " +
                     (status[f.id] ?: if (f.bounds != null) "downloads the area around you while you're in the state"
                     else "downloads when you're within ${f.radiusKm.toInt()} km"),
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                style = MaterialTheme.typography.bodySmall, color = Muted,
             )
         }
     }
     Text(
         "Hotspots show where stops happened, not where police are right now. Data comes from each city as published; " +
             "some calls are left out or delayed by the city.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     PoliceData.suggestPlaceUrl(null)?.let { url ->
         HorizontalDivider()
         Text(
             "Know a city, county or state that publishes police calls or crash reports? Suggest it - once it's on the list, " +
                 "every Siren gets it within a day.",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = Muted,
         )
         OutlinedButton(onClick = {
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
@@ -1091,7 +1146,7 @@ private fun StorageSettings() {
     Text(
         "Areas you've looked at are kept so they load without data next time. Using ${mb(mapBytes)}; when the limit is " +
             "reached, the oldest go first.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     Text("Keep up to", style = MaterialTheme.typography.bodyMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -1110,31 +1165,31 @@ private fun StorageSettings() {
     Text(
         "Hotspots, live calls and looked-up addresses for the places you've been: ${mb(policeBytes)}. Cleared data " +
             "downloads again when you're back in a covered area.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     OutlinedButton(onClick = { scope.launch { PoliceData.clear(context); refresh++ } }) { Text("Clear police and crash data") }
     HorizontalDivider()
 
     Text("Aircraft registry", style = MaterialTheme.typography.titleSmall)
     Text(
-        if (registryBytes == 0L) "Not downloaded (Settings > Drones & aircraft)."
+        if (registryBytes == 0L) "Not downloaded (Settings > Aircraft, drones & radio)."
         else "${mb(registryBytes)} - the optional US aircraft details download.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     if (registryBytes > 0) OutlinedButton(onClick = { background { AircraftRegistry.delete(context) } }) { Text("Delete aircraft registry") }
     HorizontalDivider()
 
     Text("Fatal crashes", style = MaterialTheme.typography.titleSmall)
     Text(
-        if (crashBytes == 0L) "Not downloaded (Settings > Police call data)."
+        if (crashBytes == 0L) "Not downloaded (Settings > Police & crash data)."
         else "${mb(crashBytes)} - the optional US fatal-crash download.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     if (crashBytes > 0) OutlinedButton(onClick = { background { FatalCrashes.delete(context) } }) { Text("Delete fatal crashes") }
     HorizontalDivider()
     Text(
         "Your detection history and settings are kept until you delete them (History tab > Delete, or uninstalling Siren).",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
 }
 
@@ -1157,7 +1212,7 @@ private fun SearchTogetherSettings() {
             "own app is disconnected until you stop. Tick two (a MeshCore and a Meshtastic radio) and your phone passes " +
             "messages between them, so a mixed team hears each other. Pair a radio with this phone first (in its app or " +
             "Bluetooth settings).",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     var showAll by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf(prefs.meshRadios) }
@@ -1185,7 +1240,7 @@ private fun SearchTogetherSettings() {
                         MeshRadios.Kind.MESHTASTIC -> "Meshtastic"
                         MeshRadios.Kind.UNKNOWN -> if (r.mesh) "kind checked when a search starts" else "not a known radio"
                     },
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = Muted,
                 )
             }
         }
@@ -1198,7 +1253,7 @@ private fun SearchTogetherSettings() {
     Text(
         "Siren adds a private search channel to the radio (its key comes from the search code) and removes it afterwards. " +
             "Its messages are data, so they don't show up as chat.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
 }
 
@@ -1221,14 +1276,14 @@ private fun PublicUpdateSettings() {
         Text(
             "Version ${appVersion(context)}, installed from F-Droid (or another store), so it updates there - a copy from " +
                 "GitHub can't install over it.",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+            style = MaterialTheme.typography.bodySmall, color = Muted,
         )
         return
     }
     Text(
         "Version ${appVersion(context)}. Siren doesn't update itself: check here, then download the new version from the " +
             "release page and open it to install. Your data is kept.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(enabled = !checking, onClick = {
@@ -1251,7 +1306,7 @@ private fun PublicUpdateSettings() {
     Text(
         "Checking asks GitHub for the newest version number; nothing else is sent. Or add this project to Obtainium to " +
             "get updates automatically.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
 }
 
@@ -1270,7 +1325,7 @@ private fun CameraReportList() {
         "Passed a camera that isn't on the map? Tap Report camera on the map to save the spot, then add it here: DeFlock " +
             "opens its map at the spot (it shows how to add one), or add it in OpenStreetMap yourself. Once it's in " +
             "OpenStreetMap, every Siren shows it. Spots stay on this phone.",
-        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+        style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
     spots.sortedByDescending { it.time }.forEach { s ->
@@ -1279,7 +1334,7 @@ private fun CameraReportList() {
                 fmt.format(java.util.Date(s.time)) + (s.heading?.let { " · heading ${compass(it)}" } ?: ""),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text("%.5f, %.5f".format(java.util.Locale.US, s.lat, s.lon), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            Text("%.5f, %.5f".format(java.util.Locale.US, s.lat, s.lon), style = MaterialTheme.typography.bodySmall, color = Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { open(CameraReports.deflockUrl(s)) }) { Text("DeFlock") }
                 TextButton(onClick = { open(CameraReports.osmEditUrl(s)) }) { Text("OpenStreetMap") }

@@ -158,13 +158,13 @@ fun ChestSweepDialog(d: Detection, onDismiss: () -> Unit) {
                 }
                 if (d.source == Source.WIFI) Text(
                     "Wi-Fi is only heard every few seconds: turn very slowly, or do two circles.",
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300),
+                    style = MaterialTheme.typography.bodySmall, color = Warn,
                 )
                 SweepRing(model, heading, locked?.bearingDeg, accent, Modifier.fillMaxWidth().aspectRatio(1f))
                 Text(
                     "${(model.coverage() * 100).roundToInt()}% of the circle covered" +
                         (result?.let { " · ${it.contrastDb.roundToInt()} dB stronger one way" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = Muted,
                 )
             }
         },

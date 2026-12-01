@@ -401,7 +401,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MapChrome(
                     context,
                     CameraReports.Spot(System.currentTimeMillis(), fix.latitude, fix.longitude, fix.takeIf { it.hasBearing() }?.bearing),
                 )
-                android.widget.Toast.makeText(context, "Camera spot saved - add it later from Settings > Cameras", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(context, "Camera spot saved - add it later from Settings > Map & cameras", android.widget.Toast.LENGTH_LONG).show()
             }
         }, icon = MapIcons.camera)
         if (together == null) MapIconButton("Join a search", onClick = { joining = true }, icon = MapIcons.people)
@@ -521,7 +521,7 @@ private fun InfoCard(info: MapInfo, onClose: () -> Unit, modifier: Modifier = Mo
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
             Text(info.title, style = MaterialTheme.typography.titleMedium)
             if (info.text.isNotBlank()) Text(info.text, style = MaterialTheme.typography.bodySmall)
-            info.source?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+            info.source?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 info.onOpen?.let { open -> TextButton(onClick = { onClose(); open() }) { Text("Details") } }
                 Spacer(Modifier.weight(1f))
@@ -583,11 +583,11 @@ private fun LayersDialog(onDismiss: () -> Unit, onShowDrive: (Traces.Shown) -> U
                 }
                 item { Text("Map", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp)) }
                 if (MapStyle.fellBack.value) item {
-                    Text("The vector map failed to start last time, so the classic map is back. You can try it again.", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300))
+                    Text("The vector map failed to start last time, so the classic map is back. You can try it again.", style = MaterialTheme.typography.bodySmall, color = Warn)
                 }
                 item { MapStylePicker() }
                 item { Text("History heatmap", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp)) }
-                item { Text("Where flagged equipment showed up before, from Siren's history.", style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+                item { Text("Where flagged equipment showed up before, from Siren's history.", style = MaterialTheme.typography.bodySmall, color = Muted) }
                 item {
                     for ((days, label) in MapStyle.HEATMAP_CHOICES) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { MapStyle.setHeatmap(context, days) }) {
@@ -603,7 +603,7 @@ private fun LayersDialog(onDismiss: () -> Unit, onShowDrive: (Traces.Shown) -> U
                         androidx.compose.material3.Switch(checked = record, onCheckedChange = { record = it; prefs.recordDrives = it })
                     }
                 }
-                item { Text("Kept on this phone only (the newest 100); starts with the next scan.", style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+                item { Text("Kept on this phone only (the newest 100); starts with the next scan.", style = MaterialTheme.typography.bodySmall, color = Muted) }
                 if (drives.isEmpty()) item { Text("No drives recorded yet.", style = MaterialTheme.typography.bodySmall) }
                 items(drives.size) { i ->
                     val t = drives[i]
@@ -673,7 +673,7 @@ internal fun MapStylePicker() {
         if (!have) {
             val hint = Modifier.padding(start = 48.dp)
             when {
-                !canHave -> Text("Not available for this phone's processor.", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = hint)
+                !canHave -> Text("Not available for this phone's processor.", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = hint)
                 lib is VectorLib.State.Downloading -> {
                     val d = lib as VectorLib.State.Downloading
                     Text(
@@ -683,9 +683,9 @@ internal fun MapStylePicker() {
                 }
                 lib is VectorLib.State.Failed -> Text(
                     "Download failed: ${(lib as VectorLib.State.Failed).message}. Tap Vector to try again.",
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300), modifier = hint,
+                    style = MaterialTheme.typography.bodySmall, color = Warn, modifier = hint,
                 )
-                else -> Text("One-time download (about 4 MB) when you pick it.", style = MaterialTheme.typography.bodySmall, color = Color.Gray, modifier = hint)
+                else -> Text("One-time download (about 4 MB) when you pick it.", style = MaterialTheme.typography.bodySmall, color = Muted, modifier = hint)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { MapStyle.set(context, MapStyle.OSM) }) {
@@ -1042,7 +1042,7 @@ private fun PlaceSearchDialog(onDismiss: () -> Unit, onPick: (Geocoder.Place) ->
                 }
                 Text(
                     "Uses OpenStreetMap's search, which is sent what you type - not your location.",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                    style = MaterialTheme.typography.bodySmall, color = Muted,
                 )
             }
         },
@@ -1078,9 +1078,9 @@ private fun PlaceCard(
                 TextButton(onClick = onClose) { Text("Close") }
             }
             val small = MaterialTheme.typography.bodySmall
-            Text("Within 15 mi (25 km):", style = small, color = Color.Gray)
+            Text("Within 15 mi (25 km):", style = small, color = Muted)
             Text(
-                if (!prefs.knownCameras) "Cameras: off (Settings > Cameras)"
+                if (!prefs.knownCameras) "Cameras: off (Settings > Map & cameras)"
                 else "$plate plate reader${if (plate == 1) "" else "s"}" + (if (speed > 0) ", $speed speed / red-light camera${if (speed == 1) "" else "s"}" else ""),
                 style = small,
             )
@@ -1089,7 +1089,7 @@ private fun PlaceCard(
             val crimeSpots = spots.count { it.isCrime }
             Text(
                 when {
-                    !prefs.policeData -> "Police & traffic data: off (Settings > Police call data)"
+                    !prefs.policeData -> "Police & traffic data: off (Settings > Police & crash data)"
                     feeds.isEmpty() -> "Police & traffic data: none on Siren's list for this area"
                     else -> listOfNotNull(
                         stops.takeIf { it > 0 }?.let { "$it traffic-stop hotspots" },
@@ -1223,7 +1223,7 @@ private fun PinCard(d: Detection, onDetails: () -> Unit, onHide: () -> Unit, onC
         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
             Text(d.title, style = MaterialTheme.typography.titleMedium)
             if (d.signature != null && d.name != null) Text(d.name, style = MaterialTheme.typography.bodyMedium)
-            d.guessLine?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFF90A4AE)) }
+            d.guessLine?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
             Text(
                 buildString {
                     append("${d.source.label} · ${d.id}")
@@ -1235,7 +1235,7 @@ private fun PinCard(d: Detection, onDetails: () -> Unit, onHide: () -> Unit, onC
             Text(
                 "${d.count}× · first ${time(context, d.firstSeen)} · last ${time(context, d.lastSeen)}" +
                     (est?.let { " · estimated location ±${formatShortDistance(it.radiusM)}" } ?: ""),
-                style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                style = MaterialTheme.typography.bodySmall, color = Muted,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDetails) { Text("Details") }

@@ -2,6 +2,14 @@
 
 Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano AI and Google Play services (for the "turn on location" prompt). It needs a phone with Gemini Nano through Android AICore (for example Pixel 9 and 10); Settings > On-device AI says whether yours is supported. Everything runs on the phone; nothing is sent anywhere. It installs next to the regular open-source Siren. Newest first.
 
+## 1.1.33 · Dec 1, 2026
+- New look. Tabs across the bottom (Nearby, History, Map, Air, Settings), a big status card that reads at a glance (green all quiet, red police nearby, the alert's own colour for others), and simpler device rows: an icon, a plain name and one line with how far and when.
+- Themes (Settings > Appearance): Navy, Match wallpaper, Midnight (pure black for night driving), Daylight (readable in sun), High contrast, and Auto day / night by sunrise and sunset. Alert colours stay the same in every theme.
+- Driving view: with the phone sideways while scanning (a dash mount), one big status card, the next thing nearby, and big Mute and Map buttons. Switch it off in Settings > Appearance.
+- Device details: what it is, how close and what it means first, the actions in one place, and the technical rows (address, signal, history) folded away.
+- History: one search box and a Filters button; filters in use show as chips you can tap to remove.
+- Settings: 9 sections with icons instead of 15.
+
 ## 1.1.32 · Dec 1, 2026
 - Picking your car for "Start scanning when my car connects" (Settings > Scanning) is now a drop-down instead of a long list of every paired Bluetooth device. You can still pick more than one.
 

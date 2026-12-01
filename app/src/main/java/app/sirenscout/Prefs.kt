@@ -155,7 +155,7 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("live_calls", true)
         set(v) = sp.edit().putBoolean("live_calls", v).apply()
 
-    /** Most the saved map pictures may take up, in MB (Settings > Storage). */
+    /** Most the saved map pictures may take up, in MB (Settings > Data, AI & help). */
     var mapCacheMb: Int
         get() = sp.getInt("map_cache_mb", MapCache.DEFAULT_MB)
         set(v) = sp.edit().putInt("map_cache_mb", v).apply()
@@ -342,6 +342,16 @@ class Prefs(context: Context) {
     var fatalCrashAlerts: Boolean
         get() = sp.getBoolean("fatal_crash_alerts", true)
         set(v) = sp.edit().putBoolean("fatal_crash_alerts", v).apply()
+
+    /** Show the big driving view when the phone is sideways while scanning. */
+    var drivingView: Boolean
+        get() = sp.getBoolean("driving_view", true)
+        set(v) = sp.edit().putBoolean("driving_view", v).apply()
+
+    /** Settings > Appearance. */
+    var theme: ThemeChoice
+        get() = runCatching { ThemeChoice.valueOf(sp.getString("theme", null) ?: "NAVY") }.getOrDefault(ThemeChoice.NAVY)
+        set(v) { sp.edit().putString("theme", v.name).apply(); SirenTheme.changed.value++ }
 
     /** When scanning stops with Siren on screen, show an AI summary of that scan. */
     var aiSummarizeOnStop: Boolean

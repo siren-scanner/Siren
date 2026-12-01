@@ -42,7 +42,7 @@ object AiAsk {
         AiError.Kind.BUSY -> "The AI is busy. Try again in a moment."
         AiError.Kind.QUOTA -> "Android paused the AI for a while to save battery. Try again later."
         AiError.Kind.BACKGROUND -> "The AI only works while Siren is open on screen."
-        AiError.Kind.UNAVAILABLE -> "The AI isn't ready on this phone (Settings > On-device AI)."
+        AiError.Kind.UNAVAILABLE -> "The AI isn't ready on this phone (Settings > Data, AI & help > On-device AI)."
         else -> "The AI couldn't answer: ${e.message ?: "unknown error"}"
     }
 
@@ -81,7 +81,7 @@ fun AiAnswerDialog(title: String, onDismiss: () -> Unit, empty: String = "Nothin
                         Text(answer!!)
                         Text(
                             "${AiGuesser.MARK} Written by the on-device AI from what Siren recorded. It can be wrong.",
-                            style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+                            style = MaterialTheme.typography.bodySmall, color = Muted,
                         )
                     }
                 }

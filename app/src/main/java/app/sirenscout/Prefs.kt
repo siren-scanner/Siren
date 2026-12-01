@@ -139,6 +139,11 @@ class Prefs(context: Context) {
     var policeData: Boolean
         get() = sp.getBoolean("police_data", BuildConfig.REPO_URL.isEmpty())
         set(v) = sp.edit().putBoolean("police_data", v).apply()
+    /** Crime hotspots (car break-ins, car thefts, robberies): off until turned on. */
+    var crimeAlerts: Boolean
+        get() = sp.getBoolean("crime_alerts", false)
+        set(v) = sp.edit().putBoolean("crime_alerts", v).apply()
+
     var hotspotAlerts: Boolean
         get() = sp.getBoolean("hotspot_alerts", true)
         set(v) = sp.edit().putBoolean("hotspot_alerts", v).apply()

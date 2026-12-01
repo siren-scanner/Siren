@@ -30,6 +30,7 @@ object NewDots {
         "CAR" to 118,      // 1.1.16 start in the car
         "STORAGE" to 123,  // 1.1.21 cameras ahead of time
         "SCANNING" to 126, // 1.1.24 keep the screen on while charging
+        "POLICE" to 129,   // 1.1.27 crime hotspots
     )
     /** Installs that had Siren before dots existed are treated as coming from 1.1.9. */
     private const val OLD_INSTALL_BASELINE = 111

@@ -875,6 +875,7 @@ private fun PoliceDataSettings() {
     var alerts by remember { mutableStateOf(prefs.hotspotAlerts) }
     var live by remember { mutableStateOf(prefs.liveCalls) }
     var crashAlerts by remember { mutableStateOf(prefs.crashAlerts) }
+    var crime by remember { mutableStateOf(prefs.crimeAlerts) }
     androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PoliceData.ensureLoaded(context) } }
     val feeds by PoliceData.feeds.collectAsStateWithLifecycle()
     val status by PoliceData.status.collectAsStateWithLifecycle()
@@ -893,6 +894,14 @@ private fun PoliceDataSettings() {
             "at least 10 in the last 3 months - at most every 30 minutes per place.",
         alerts,
     ) { alerts = it; prefs.hotspotAlerts = it }
+    SettingRow(
+        "Crime hotspots (car break-ins, car thefts, robberies)",
+        "Places where these were reported often in the last 90 days, from the city's own data (New Orleans and Dallas so far), " +
+            "shown in purple. When you've been parked a minute near one, Siren says so (\u201cCar break-ins reported often near here: 38 " +
+            "in the last 90 days\u201d); robbery spots warn at night, on foot or stopped. Only the kinds of crime that matter where " +
+            "you park or walk - not a judgement of the neighbourhood. Off until you turn it on.",
+        crime,
+    ) { crime = it; prefs.crimeAlerts = it }
     SettingRow(
         "Crash hotspot alerts",
         "Where a state publishes its crash reports (Utah so far), places with many crashes show in orange. This alerts " +

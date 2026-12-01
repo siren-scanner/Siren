@@ -199,7 +199,9 @@ fun DetectionMap(
         located = if (MapFilter.Item.DEVICES in hiddenOnMap) emptyList() else detections.filter { it.lat != null && it.lon != null },
         selected = ui.selected.value,
         cameras = filteredCameras.takeIf { showCameras },
-        hotspots = hotspots.takeIf { showPolice && MapFilter.Item.HOTSPOTS !in hiddenOnMap },
+        hotspots = hotspots.takeIf { showPolice }?.mapValues { (_, spots) ->
+            spots.filter { if (it.isCrime) MapFilter.Item.CRIME !in hiddenOnMap else MapFilter.Item.HOTSPOTS !in hiddenOnMap }
+        },
         live = liveCalls.takeIf { showPolice && MapFilter.Item.LIVE !in hiddenOnMap },
         together = together, teammates = teammates, teamEstimate = teamEstimate,
         air = if (MapFilter.Item.AIR in hiddenOnMap) emptyList() else air, heat = heat, drive = drive, alerts = alerts,
@@ -227,6 +229,7 @@ object MapFilter {
         PLATE("Plate readers (Flock and others)"),
         SPEED("Speed and red-light cameras"),
         HOTSPOTS("Traffic-stop and crash hotspots"),
+        CRIME("Crime hotspots (car break-ins, thefts, robberies)"),
         LIVE("Live police calls"),
         AIR("Drones and aircraft"),
     }
@@ -1080,8 +1083,9 @@ private fun PlaceCard(
                 else "$plate plate reader${if (plate == 1) "" else "s"}" + (if (speed > 0) ", $speed speed / red-light camera${if (speed == 1) "" else "s"}" else ""),
                 style = small,
             )
-            val stops = spots.count { !it.isCrashes }
+            val stops = spots.count { !it.isCrashes && !it.isCrime }
             val crashes = spots.count { it.isCrashes }
+            val crimeSpots = spots.count { it.isCrime }
             Text(
                 when {
                     !prefs.policeData -> "Police & traffic data: off (Settings > Police call data)"
@@ -1089,6 +1093,7 @@ private fun PlaceCard(
                     else -> listOfNotNull(
                         stops.takeIf { it > 0 }?.let { "$it traffic-stop hotspots" },
                         crashes.takeIf { it > 0 }?.let { "$it crash hotspots" },
+                        crimeSpots.takeIf { it > 0 }?.let { "$it crime hotspots" },
                         calls.takeIf { it > 0 }?.let { "$it live police calls" },
                     ).joinToString(", ").ifEmpty { "Downloading ${feeds.joinToString { it.name }}…" }
                 },
@@ -1381,10 +1386,10 @@ private class PoliceLayer {
                 overlays += Marker(map).apply {
                     position = GeoPoint(h.lat, h.lon)
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    // Traffic stops red, crashes orange.
-                    val color = if (h.isCrashes) 0xCCFB8C00.toInt() else 0xCCE53935.toInt()
-                    icon = icons.getOrPut(size * 2 + if (h.isCrashes) 1 else 0) { disc(ctx, color, size) }
-                    title = if (h.isCrashes) "Crash hotspot" else "Traffic-stop hotspot"
+                    // Traffic stops red, crashes orange, crime purple.
+                    val color = when { h.isCrime -> 0xCC8E24AA.toInt(); h.isCrashes -> 0xCCFB8C00.toInt(); else -> 0xCCE53935.toInt() }
+                    icon = icons.getOrPut(size * 3 + when { h.isCrime -> 2; h.isCrashes -> 1; else -> 0 }) { disc(ctx, color, size) }
+                    title = when { h.isCrime -> "Crime hotspot: ${h.what}"; h.isCrashes -> "Crash hotspot"; else -> "Traffic-stop hotspot" }
                     snippet = "${h.count} ${h.what} here ${h.period}" +
                         (h.peak?.let { "<br>Most around $it" } ?: "")
                     subDescription = feed?.let { "${it.source} (updated ${it.updated})" }

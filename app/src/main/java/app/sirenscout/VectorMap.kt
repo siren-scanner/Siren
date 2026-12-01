@@ -570,9 +570,9 @@ private class VectorHolder(private val context: android.content.Context, private
                 // Three sizes, by how busy the place is compared with the city's busiest.
                 val radius = when { h.count >= top / 2 -> 11f; h.count >= top / 5 -> 8.5f; else -> 6f }
                 features += Feature.fromGeometry(Point.fromLngLat(h.lon, h.lat)).apply {
-                    addStringProperty("color", if (h.isCrashes) "rgba(251,140,0,0.8)" else "rgba(229,57,53,0.8)")
+                    addStringProperty("color", when { h.isCrime -> "rgba(142,36,170,0.8)"; h.isCrashes -> "rgba(251,140,0,0.8)"; else -> "rgba(229,57,53,0.8)" })
                     addNumberProperty("radius", radius)
-                    addStringProperty("title", if (h.isCrashes) "Crash hotspot" else "Traffic-stop hotspot")
+                    addStringProperty("title", when { h.isCrime -> "Crime hotspot: ${h.what}"; h.isCrashes -> "Crash hotspot"; else -> "Traffic-stop hotspot" })
                     addStringProperty("text", "${h.count} ${h.what} here ${h.period}" + (h.peak?.let { "\nMost around $it" } ?: ""))
                     feeds[feedId]?.let { addStringProperty("source", "${it.source} (updated ${it.updated})") }
                 }

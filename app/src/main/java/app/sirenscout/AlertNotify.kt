@@ -22,6 +22,7 @@ object AlertNotify {
         SPEED_CAMERA("Speed or red-light camera ahead", AlertSound.Kind.SPEED_CAMERA),
         HOTSPOT("Traffic-stop hotspot ahead", AlertSound.Kind.SPEED_CAMERA),
         CRASH_HOTSPOT("Crash hotspot ahead", AlertSound.Kind.SPEED_CAMERA),
+        CRIME("Car break-ins, car thefts or robberies reported often near here", AlertSound.Kind.OTHER),
         AIR("Drones and police aircraft", AlertSound.Kind.AIR),
         FLIGHTS("Tracked flight updates", AlertSound.Kind.AIR),
         OTHER("Fleet gear and fire / EMS", AlertSound.Kind.OTHER),

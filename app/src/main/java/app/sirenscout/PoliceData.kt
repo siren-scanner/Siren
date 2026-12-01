@@ -56,6 +56,10 @@ object PoliceData {
         /** "stops" (traffic stops) or "crashes". */
         val kind: String = "stops",
         val timezone: String? = null,
+        /** Socrata: the time of day in its own field ("01:30"), when [timeField] holds only the date. */
+        val hourField: String? = null,
+        /** Crime hotspots: when they warn - "parked" (stopped a while) or "night" (8 PM-5 AM, on foot or stopped). */
+        val trigger: String? = null,
     ) {
         fun covers(lat: Double, lon: Double) = bounds?.let { (s, n, w, e) -> lat in s..n && lon in w..e }
             ?: (Odometer.distanceM(lat, lon, this.lat, this.lon) <= radiusKm * 1000)
@@ -72,9 +76,12 @@ object PoliceData {
         val period: String,
         val what: String,
         val kind: String = "stops",
+        /** Crime hotspots: "parked" or "night" (see Feed.trigger). */
+        val trigger: String? = null,
     ) {
         val id get() = "$feedId|%.5f|%.5f".format(java.util.Locale.US, lat, lon)
         val isCrashes get() = kind == "crashes"
+        val isCrime get() = kind == "crime"
     }
 
     data class LiveCall(
@@ -90,6 +97,12 @@ object PoliceData {
 
     private const val REGISTRY_URL =
         "https://raw.githubusercontent.com/siren-scanner/Siren/main/app/src/main/assets/police_feeds.json"
+    /**
+     * Crime hotspots live in their own list: versions before them read police_feeds.json and would
+     * take a crime feed for traffic stops ("Traffic-stop hotspot ahead").
+     */
+    private const val CRIME_REGISTRY_URL =
+        "https://raw.githubusercontent.com/siren-scanner/Siren/main/app/src/main/assets/crime_feeds.json"
     private const val REGISTRY_MAX_AGE_MS = 24 * 3600_000L
     private const val HISTORY_MAX_AGE_MS = 20 * 3600_000L
     private const val LIVE_EVERY_MS = 2 * 60_000L
@@ -170,6 +183,8 @@ object PoliceData {
                     bounds = f.optJSONArray("bounds")?.let { a -> List(a.length()) { a.getDouble(it) } }?.takeIf { it.size == 4 },
                     kind = f.optString("kind", "stops"),
                     timezone = f.str("timezone"),
+                    hourField = f.str("hourField"),
+                    trigger = f.str("trigger"),
                 ).also { if (type == "arcgis" && (it.url == null || it.layers.isEmpty() || it.bounds == null)) return@mapNotNull null }
             }.getOrNull()
         }
@@ -178,12 +193,14 @@ object PoliceData {
     private fun loadLocked(context: Context) {
         if (loaded) return
         loaded = true
-        val cached = File(dir(context), "feeds.json")
-        val text = cached.takeIf { it.exists() }?.readText()
-            ?: context.assets.open("police_feeds.json").bufferedReader().use { it.readText() }
-        _feeds.value = runCatching { parseRegistry(text) }.getOrElse {
-            parseRegistry(context.assets.open("police_feeds.json").bufferedReader().use { it.readText() })
+        fun list(cachedName: String, asset: String): List<Feed> {
+            val text = File(dir(context), cachedName).takeIf { it.exists() }?.readText()
+                ?: context.assets.open(asset).bufferedReader().use { it.readText() }
+            return runCatching { parseRegistry(text) }.getOrElse {
+                parseRegistry(context.assets.open(asset).bufferedReader().use { it.readText() })
+            }
         }
+        _feeds.value = list("feeds.json", "police_feeds.json") + list("crime_feeds.json", "crime_feeds.json").filter { it.kind == "crime" }
         // Saved hotspots from earlier downloads: "<feed>.json", or "<feed>@<area>.json" for statewide feeds.
         val spots = HashMap<String, List<Hotspot>>()
         val byId = _feeds.value.associateBy { it.id }
@@ -197,7 +214,7 @@ object PoliceData {
                 val a = j.getJSONArray("hotspots")
                 spots[key] = List(a.length()) { i ->
                     a.getJSONArray(i).let { h ->
-                        Hotspot(feed.id, h.getDouble(0), h.getDouble(1), h.getInt(2), h.optString(3).ifEmpty { null }, period, feed.what, feed.kind)
+                        Hotspot(feed.id, h.getDouble(0), h.getDouble(1), h.getInt(2), h.optString(3).ifEmpty { null }, period, feed.what, feed.kind, feed.trigger)
                     }
                 }
                 setStatus(feed.id, "${spots[key]!!.size} hotspots · updated ${ago(lastFetch[key]!!)}")
@@ -231,15 +248,23 @@ object PoliceData {
             val parsed = parseRegistry(text)
             if (parsed.isNotEmpty()) {
                 File(dir(context), "feeds.json").writeText(text)
-                _feeds.value = parsed
+                _feeds.value = parsed + _feeds.value.filter { it.kind == "crime" }
             }
         }.onFailure { AppLog.w("Police feed list download failed: ${it.message}") }
+        runCatching {
+            val text = get(CRIME_REGISTRY_URL)
+            val parsed = parseRegistry(text).filter { it.kind == "crime" }
+            if (parsed.isNotEmpty()) {
+                File(dir(context), "crime_feeds.json").writeText(text)
+                _feeds.value = _feeds.value.filter { it.kind != "crime" } + parsed
+            }
+        }.onFailure { AppLog.w("Crime feed list download failed: ${it.message}") }
     }
 
     // --- Downloading ---
 
     /** Downloads whatever is due for the cities near [lat], [lon]. Safe to call often. */
-    suspend fun refreshAround(context: Context, lat: Double, lon: Double, liveCalls: Boolean) = mutex.withLock {
+    suspend fun refreshAround(context: Context, lat: Double, lon: Double, liveCalls: Boolean, crime: Boolean = false) = mutex.withLock {
         loadLocked(context)
         refreshRegistry(context)
         val now = System.currentTimeMillis()
@@ -250,6 +275,7 @@ object PoliceData {
                 continue
             }
             if (feed.live && !liveCalls) continue
+            if (feed.kind == "crime" && !crime) continue
             // Statewide feeds come a piece at a time: the area around you, rounded to 0.2 degrees.
             val (tileLat, tileLon) = tile(lat) to tile(lon)
             val key = if (feed.bounds != null) "${feed.id}@$tileLat,$tileLon" else feed.id
@@ -287,19 +313,30 @@ object PoliceData {
         val point = feed.pointField ?: error("no point field")
         val since = LocalDate.now().minusDays(feed.days.toLong()).toString() + "T00:00:00"
         val where = listOfNotNull(feed.where, "$time > '$since'", "$point IS NOT NULL").joinToString(" AND ")
+        val select = listOfNotNull(point, time, feed.hourField).joinToString(",")
         val stops = ArrayList<Triple<Double, Double, Int>>()
         for (dataset in feed.datasets) {
             val rows = JSONArray(
-                socrata(feed.domain, dataset, mapOf("\$select" to "$point,$time", "\$where" to where, "\$limit" to "100000"))
+                socrata(feed.domain, dataset, mapOf("\$select" to select, "\$where" to where, "\$limit" to "100000"))
             )
             for (i in 0 until rows.length()) {
                 val r = rows.getJSONObject(i)
-                val coords = r.optJSONObject(point)?.optJSONArray("coordinates") ?: continue
-                val hour = r.optString(time).takeIf { it.length >= 13 }?.substring(11, 13)?.toIntOrNull() ?: -1
-                stops += Triple(coords.getDouble(1), coords.getDouble(0), hour)
+                val (lat, lon) = pointOf(r.optJSONObject(point)) ?: continue
+                val hour = feed.hourField?.let { r.optString(it).substringBefore(':').trim().toIntOrNull() }
+                    ?: r.optString(time).takeIf { it.length >= 13 }?.substring(11, 13)?.toIntOrNull() ?: -1
+                stops += Triple(lat, lon, hour)
             }
         }
         return stops
+    }
+
+    /** A Socrata point: GeoJSON ({"coordinates": [lon, lat]}) or the older location type ({"latitude", "longitude"}). */
+    internal fun pointOf(p: JSONObject?): Pair<Double, Double>? {
+        p ?: return null
+        p.optJSONArray("coordinates")?.let { c -> if (c.length() >= 2) return c.getDouble(1) to c.getDouble(0) }
+        val lat = p.optString("latitude").toDoubleOrNull() ?: return null
+        val lon = p.optString("longitude").toDoubleOrNull() ?: return null
+        return if (lat == 0.0 && lon == 0.0) null else lat to lon
     }
 
     /**
@@ -314,8 +351,10 @@ object PoliceData {
         for (layer in feed.layers) {
             var offset = 0
             while (offset < 40_000) {
+                // Crime feeds: only the recent months (statewide crash feeds keep every year they have).
+                val recent = if (feed.kind == "crime") "$time > TIMESTAMP '${LocalDate.now().minusDays(feed.days.toLong())} 00:00:00'" else null
                 val q = mapOf(
-                    "where" to (feed.where ?: "1=1"),
+                    "where" to (listOfNotNull(feed.where, recent).joinToString(" AND ").ifEmpty { "1=1" }),
                     "geometry" to "${tileLon - 0.2},${tileLat - 0.2},${tileLon + 0.2},${tileLat + 0.2}",
                     "geometryType" to "esriGeometryEnvelope", "inSR" to "4326", "outSR" to "4326",
                     "spatialRel" to "esriSpatialRelIntersects", "outFields" to time,
@@ -406,7 +445,7 @@ object PoliceData {
         return cells.values.filter { it.size >= MIN_STOPS }.map { pts ->
             Hotspot(
                 feed.id, pts.sumOf { it.first } / pts.size, pts.sumOf { it.second } / pts.size, pts.size,
-                peakHours(pts.map { it.third }), period, feed.what, feed.kind,
+                peakHours(pts.map { it.third }), period, feed.what, feed.kind, feed.trigger,
             )
         }.sortedByDescending { it.count }.take(MAX_HOTSPOTS_PER_FEED)
     }
@@ -426,6 +465,30 @@ object PoliceData {
         // "7-9 AM" rather than "7 AM-9 AM" when both are in the same half of the day.
         return if (a.substringAfter(' ') == b.substringAfter(' ')) "${a.substringBefore(' ')}-$b" else "$a-$b"
     }
+
+    /**
+     * The crime hotspot to warn about here, if any: "parked" ones (car break-ins, car thefts) once
+     * you've been stopped a while, "night" ones (robberies) from 8 PM to 5 AM on foot or stopped.
+     * Nearest first, at least [minCount] reports, within [radiusM].
+     */
+    fun crimeAlert(
+        all: List<Hotspot>, lat: Double, lon: Double, parked: Boolean, slow: Boolean, hour: Int,
+        radiusM: Double = CRIME_RADIUS_M, minCount: Int = CRIME_MIN,
+    ): Pair<Hotspot, Double>? {
+        val night = hour >= 20 || hour < 5
+        // Robberies are rarer and spread out: a spot counts from fewer reports.
+        return all.asSequence().filter { it.isCrime && it.count >= (if (it.trigger == "night") CRIME_MIN_NIGHT else minCount) }
+            .filter { (it.trigger == "parked" && parked) || (it.trigger == "night" && night && slow) }
+            .map { it to Odometer.distanceM(lat, lon, it.lat, it.lon) }
+            .filter { it.second <= radiusM }
+            .minByOrNull { it.second }
+    }
+
+    /** About one city block either way: where you parked, not the neighbourhood. */
+    const val CRIME_RADIUS_M = 150.0
+    /** Reports in the 90 days for a spot to warn (a 150 m cell). */
+    const val CRIME_MIN = 8
+    const val CRIME_MIN_NIGHT = 5
 
     /** Strong hotspots ahead of someone driving on [heading] within [radiusM]. */
     fun hotspotsAhead(all: List<Hotspot>, lat: Double, lon: Double, heading: Float, radiusM: Double, minCount: Int): List<Pair<Hotspot, Double>> =

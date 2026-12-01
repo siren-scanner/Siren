@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.27 · Nov 30, 2026
+- Crime hotspots (Settings > Police call data, off until you turn it on): places where car break-ins, car thefts or robberies were reported often in the last 90 days, from the city's own data - New Orleans and Dallas so far - shown in purple on the map. Parked a minute near one, Siren says so ("Car break-ins reported often near here: 12 in the last 90 days, most around 8-10 PM"); robbery spots warn at night, on foot or stopped. Own Sound/Notify switches and its own map filter.
+
 ## 1.1.26 · Nov 30, 2026
 - Settings remembers where you were in its menu: backing out of a long section (like Alerts, scrolled to the bottom) returns you to the same spot, and each section opens at the top.
 

@@ -244,4 +244,28 @@ class RfSentinelIdeasTest {
         // Coming from 1.1.20 (122): only what changed after it.
         assertEquals(setOf("STORAGE"), NewDots.compute(since, 122) { 0 })
     }
+
+    @Test
+    fun `crime hotspots - feed list, both point formats, when they warn`() {
+        val feeds = PoliceData.parseRegistry(java.io.File("src/main/assets/crime_feeds.json").readText())
+        assertEquals(6, feeds.size)
+        assertTrue(feeds.all { it.kind == "crime" && it.trigger in setOf("parked", "night") })
+        assertEquals("time1", feeds.first { it.id == "dallas-car-thefts" }.hourField)
+
+        assertEquals(29.9 to -90.1, PoliceData.pointOf(org.json.JSONObject("""{"type":"Point","coordinates":[-90.1,29.9]}""")))
+        assertEquals(32.8 to -96.8, PoliceData.pointOf(org.json.JSONObject("""{"latitude":"32.8","longitude":"-96.8","human_address":"{}"}""")))
+        assertEquals(null, PoliceData.pointOf(org.json.JSONObject("""{"latitude":"0","longitude":"0"}""")))
+
+        val breakins = PoliceData.Hotspot("x-car-breakins", 10.0, 20.0, 12, "8-10 PM", "in the last 90 days", "car break-ins", "crime", "parked")
+        val robberies = PoliceData.Hotspot("x-robberies", 10.0, 20.0, 5, null, "in the last 90 days", "robberies", "crime", "night")
+        val stops = PoliceData.Hotspot("x", 10.0, 20.0, 40, null, "in the last 90 days", "traffic stops")
+        val all = listOf(breakins, robberies, stops)
+        // Driving past: nothing. Parked a minute: the break-ins. At night on foot: the robberies.
+        assertEquals(null, PoliceData.crimeAlert(all, 10.0, 20.0, parked = false, slow = false, hour = 14))
+        assertEquals(breakins, PoliceData.crimeAlert(all, 10.0005, 20.0, parked = true, slow = true, hour = 14)?.first)
+        assertEquals(robberies, PoliceData.crimeAlert(listOf(robberies), 10.0, 20.0, parked = false, slow = true, hour = 22)?.first)
+        assertEquals(null, PoliceData.crimeAlert(listOf(robberies), 10.0, 20.0, parked = false, slow = true, hour = 13)) // daytime
+        assertEquals(null, PoliceData.crimeAlert(all, 10.01, 20.0, parked = true, slow = true, hour = 14)) // a kilometre away
+        assertEquals(null, PoliceData.crimeAlert(listOf(breakins.copy(count = 6)), 10.0, 20.0, parked = true, slow = true, hour = 14)) // too few
+    }
 }

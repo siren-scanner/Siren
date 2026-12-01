@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "about": "Crime hotspots for Siren (1.1.27 and later): places where car break-ins, car thefts or robberies were reported often in the last 90 days, from cities' own open data. Separate from police_feeds.json so older versions, which read that list, never mistake these for traffic stops. 'trigger': 'parked' warns after you've been stopped a while; 'night' warns 8 PM-5 AM on foot or stopped.",
+  "feeds": [
+    {
+      "type": "socrata",
+      "domain": "data.nola.gov",
+      "datasets": [
+        "es9j-6y5d",
+        "4xwx-sfte"
+      ],
+      "lat": 29.98,
+      "lon": -90.03,
+      "radiusKm": 35,
+      "timeField": "timecreate",
+      "pointField": "location",
+      "source": "City of New Orleans open data - NOPD calls for service",
+      "sourceUrl": "https://data.nola.gov/d/es9j-6y5d",
+      "updated": "daily",
+      "id": "new-orleans-car-breakins",
+      "name": "New Orleans car break-ins (NOPD)",
+      "mode": "history",
+      "kind": "crime",
+      "what": "car break-ins",
+      "trigger": "parked",
+      "where": "typetext in ('SIMPLE BURGLARY VEHICLE', 'ATTEMPTED SIMPLE BURGLARY VEHICLE', 'THEFT FROM EXTERIOR OF VEHICLE')",
+      "days": 90
+    },
+    {
+      "type": "socrata",
+      "domain": "data.nola.gov",
+      "datasets": [
+        "es9j-6y5d",
+        "4xwx-sfte"
+      ],
+      "lat": 29.98,
+      "lon": -90.03,
+      "radiusKm": 35,
+      "timeField": "timecreate",
+      "pointField": "location",
+      "source": "City of New Orleans open data - NOPD calls for service",
+      "sourceUrl": "https://data.nola.gov/d/es9j-6y5d",
+      "updated": "daily",
+      "id": "new-orleans-car-thefts",
+      "name": "New Orleans car thefts (NOPD)",
+      "mode": "history",
+      "kind": "crime",
+      "what": "car thefts",
+      "trigger": "parked",
+      "where": "typetext in ('AUTO THEFT', 'ATTEMPTED AUTO THEFT', 'UNAUTHORIZED USE OF VEHICLE')",
+      "days": 90
+    },
+    {
+      "type": "socrata",
+      "domain": "data.nola.gov",
+      "datasets": [
+        "es9j-6y5d",
+        "4xwx-sfte"
+      ],
+      "lat": 29.98,
+      "lon": -90.03,
+      "radiusKm": 35,
+      "timeField": "timecreate",
+      "pointField": "location",
+      "source": "City of New Orleans open data - NOPD calls for service",
+      "sourceUrl": "https://data.nola.gov/d/es9j-6y5d",
+      "updated": "daily",
+      "id": "new-orleans-robberies",
+      "name": "New Orleans robberies (NOPD)",
+      "mode": "history",
+      "kind": "crime",
+      "what": "robberies",
+      "trigger": "night",
+      "where": "upper(typetext) like '%ROBBERY%'",
+      "days": 90
+    },
+    {
+      "type": "socrata",
+      "domain": "www.dallasopendata.com",
+      "datasets": [
+        "qv6i-rri7"
+      ],
+      "lat": 32.79,
+      "lon": -96.8,
+      "radiusKm": 40,
+      "timeField": "date1",
+      "hourField": "time1",
+      "pointField": "geocoded_column",
+      "source": "Dallas Police Department incidents (Dallas Open Data)",
+      "sourceUrl": "https://www.dallasopendata.com/d/qv6i-rri7",
+      "updated": "daily",
+      "id": "dallas-car-breakins",
+      "name": "Dallas car break-ins (DPD)",
+      "mode": "history",
+      "kind": "crime",
+      "what": "car break-ins",
+      "trigger": "parked",
+      "where": "nibrs_crime in ('THEFT FROM MOTOR VEHICLE', 'THEFT OF MOTOR VEHICLE PARTS OR ACCESSORIES')",
+      "days": 90
+    },
+    {
+      "type": "socrata",
+      "domain": "www.dallasopendata.com",
+      "datasets": [
+        "qv6i-rri7"
+      ],
+      "lat": 32.79,
+      "lon": -96.8,
+      "radiusKm": 40,
+      "timeField": "date1",
+      "hourField": "time1",
+      "pointField": "geocoded_column",
+      "source": "Dallas Police Department incidents (Dallas Open Data)",
+      "sourceUrl": "https://www.dallasopendata.com/d/qv6i-rri7",
+      "updated": "daily",
+      "id": "dallas-car-thefts",
+      "name": "Dallas car thefts (DPD)",
+      "mode": "history",
+      "kind": "crime",
+      "what": "car thefts",
+      "trigger": "parked",
+      "where": "nibrs_crime = 'UUMV'",
+      "days": 90
+    },
+    {
+      "type": "socrata",
+      "domain": "www.dallasopendata.com",
+      "datasets": [
+        "qv6i-rri7"
+      ],
+      "lat": 32.79,
+      "lon": -96.8,
+      "radiusKm": 40,
+      "timeField": "date1",
+      "hourField": "time1",
+      "pointField": "geocoded_column",
+      "source": "Dallas Police Department incidents (Dallas Open Data)",
+      "sourceUrl": "https://www.dallasopendata.com/d/qv6i-rri7",
+      "updated": "daily",
+      "id": "dallas-robberies",
+      "name": "Dallas robberies (DPD)",
+      "mode": "history",
+      "kind": "crime",
+      "what": "robberies",
+      "trigger": "night",
+      "where": "nibrs_crime in ('ROBBERY-INDIVIDUAL', 'ROBBERY-BUSINESS')",
+      "days": 90
+    }
+  ]
+}

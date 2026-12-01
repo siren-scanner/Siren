@@ -868,18 +868,56 @@ class ScanService : Service() {
     private val hotspotAlertedAt = HashMap<String, Long>()
     private var lastPoliceRefresh = 0L
 
+    /** Since when the phone has been (nearly) still, for "parked". */
+    private var stillSince = 0L
+    private val crimeAlertedAt = HashMap<String, Long>()
+
+    /**
+     * Crime hotspots: "car break-ins reported often near here" once you've been stopped a minute
+     * (parked), robberies at night on foot or stopped. Once per spot every 12 hours.
+     */
+    private fun checkCrime(loc: Location, now: Long) {
+        val speed = if (loc.hasSpeed()) loc.speed else 0f
+        if (speed > STILL_MPS) stillSince = 0L else if (stillSince == 0L) stillSince = now
+        val parked = stillSince != 0L && now - stillSince >= PARKED_MS
+        val hour = java.time.LocalTime.now().hour
+        val all = PoliceData.hotspots.value.values.flatten()
+        val (spot, distance) = PoliceData.crimeAlert(all, loc.latitude, loc.longitude, parked, slow = speed < WALKING_MPS, hour = hour)
+            ?.takeIf { now - (crimeAlertedAt[it.first.id] ?: 0L) > CRIME_REALERT_MS } ?: return
+        crimeAlertedAt[spot.id] = now
+        val what = spot.what.replaceFirstChar(Char::uppercase)
+        val title = "$what reported often near here"
+        val text = "${spot.count} ${spot.period}" + (spot.peak?.let { ", most around $it" } ?: "") + " · ${formatShortDistance(distance)} away"
+        val tip = if (spot.trigger == "night") "Stay in well-lit places and keep your phone and bag out of sight."
+        else "Lock up and leave nothing visible in the car."
+        CarDisplay.publishAlert(title, text)
+        val n = NotificationCompat.Builder(this, CH_ALERTS)
+            .setSmallIcon(R.drawable.ic_stat_siren)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                "$text. $tip From " + (PoliceData.feeds.value.firstOrNull { it.id == spot.feedId }?.source ?: "the city's published data") + "."
+            ))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setTimeoutAfter(10 * 60_000L)
+        AlertNotify.alert(this, AlertNotify.Kind.CRIME, CRIME_ID_BASE + Math.floorMod(spot.id.hashCode(), 1000), n, deviceKey = "crime:${spot.id}")
+    }
+
     private fun checkPoliceData(loc: Location) {
         if (!prefs.policeData || loc.accuracy > 100f) return
         val now = System.currentTimeMillis()
         if (now - lastPoliceRefresh > 60_000) {
             lastPoliceRefresh = now
             val live = prefs.liveCalls
-            scope.launch(Dispatchers.IO) { PoliceData.refreshAround(this@ScanService, loc.latitude, loc.longitude, live) }
+            val crime = prefs.crimeAlerts
+            scope.launch(Dispatchers.IO) { PoliceData.refreshAround(this@ScanService, loc.latitude, loc.longitude, live, crime) }
         }
+        if (prefs.crimeAlerts) checkCrime(loc, now)
         if (!prefs.hotspotAlerts && !prefs.crashAlerts) return
         // Only while driving: "ahead" needs a direction, and walkers don't get pulled over.
         val heading = loc.takeIf { it.hasBearing() && it.speed >= 5f }?.bearing ?: return
-        val all = PoliceData.hotspots.value.values.flatten()
+        val all = PoliceData.hotspots.value.values.flatten().filterNot { it.isCrime }
             .filter { if (it.isCrashes) prefs.crashAlerts else prefs.hotspotAlerts }
         if (all.isEmpty()) return
         val radius = AutoTune.cameraAlertM(prefs, loc.speed).toDouble().coerceAtLeast(200.0)
@@ -1153,6 +1191,11 @@ class ScanService : Service() {
         private const val HOTSPOT_REALERT_MS = 30 * 60_000L
         /** Only places with at least this many stops in the period alert; quieter ones are just on the map. */
         private const val HOTSPOT_ALERT_MIN = 10
+        private const val STILL_MPS = 0.8f
+        private const val WALKING_MPS = 3f
+        private const val PARKED_MS = 60_000L
+        private const val CRIME_REALERT_MS = 12 * 3600_000L
+        private const val CRIME_ID_BASE = 8000 // after the hotspots (7000-7999)
         /** Crash hotspots cover a year or two, so they need more to count as a dangerous spot. */
         private const val CRASH_ALERT_MIN = 15
         private const val HOTSPOT_ID_BASE = 7000 // clear of BT_OFF_ID and the flight updates (5100-6099)

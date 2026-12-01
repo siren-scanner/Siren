@@ -15,7 +15,7 @@ object Everyday {
         "bike power meter", "weight scale", "thermometer", "glucose meter", "blood-pressure", "eyeglasses",
         "security camera", "wi-fi direct", "beacon", "ibeacon", "tag", "keyring", "airtag / find my",
         "smarttag tracker", "tracker", "phone hotspot", "apple hotspot", "car stereo", "hands-free",
-        "audio device", "wearable", "health device",
+        "audio device", "wearable", "health device", "vr headset",
     )
 
     /** Makers whose Wi-Fi gear in the wild is overwhelmingly home routers, TVs and gadgets. */

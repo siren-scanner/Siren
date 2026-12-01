@@ -183,10 +183,14 @@ object CarDisplay {
             .put("rssi", d.rssi)
             .put("proximity", if (d.source == Source.RF) d.name ?: "" else distanceText(d))
             .put("secondsAgo", (now - d.lastSeen) / 1000)
+        val lead = AlertHeadline.lead(active)
         return JSONObject()
             .put("running", status.running)
+            .put("headline", AlertHeadline.title(active))
+            .put("headlineHot", AlertHeadline.isEmergency(lead?.signature?.category))
+            .put("headlineColor", "#%06X".format(lead?.signature?.category.color().toArgb() and 0xFFFFFF))
             .put("status", JSONObject().put("ble", status.ble).put("bluetooth", status.classic).put("wifi", status.wifi).put("rf", status.rf))
-            .put("active", JSONArray(active.take(8).map(::item)))
+            .put("active", JSONArray((listOfNotNull(lead) + active.filter { it !== lead }).take(8).map(::item)))
             .put("recent", JSONArray(matches.take(15).map(::item)))
             .put("nearbyCount", visible.size)
             .put("alert", lastAlert?.let { JSONObject().put("title", it.title).put("text", it.text).put("secondsAgo", (now - it.at) / 1000) })
@@ -276,9 +280,10 @@ async function tick() {
     if (!s.running) { b.className = ''; b.innerHTML = 'Not scanning<small>Press Start in Siren on your phone.</small>'; }
     else if (s.active.length) {
       const top = s.active[0];
-      b.className = 'hot';
-      b.innerHTML = 'Emergency equipment nearby (' + s.active.length + ')<small>' + esc(top.title) + ' - ' + esc(top.proximity) + '</small>';
-    } else { b.className = ''; b.innerHTML = 'No emergency equipment detected<small>' + s.nearbyCount + ' devices nearby</small>'; }
+      b.className = s.headlineHot === false ? '' : 'hot';
+      b.style.background = s.headlineHot === false ? s.headlineColor : '';
+      b.innerHTML = esc(s.headline || ('Emergency equipment nearby (' + s.active.length + ')')) + '<small>' + esc(top.title) + ' - ' + esc(top.proximity) + '</small>';
+    } else { b.className = ''; b.style.background = ''; b.innerHTML = 'No emergency equipment detected<small>' + s.nearbyCount + ' devices nearby</small>'; }
     const a = document.getElementById('alert');
     if (s.alert && s.alert.secondsAgo < 120) {
       a.style.display = 'block'; a.innerHTML = '<b>' + esc(s.alert.title) + '</b><br>' + esc(s.alert.text);

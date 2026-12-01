@@ -16,7 +16,8 @@ object AlertNotify {
         RADIO("Public-safety radio transmitting", AlertSound.Kind.RADIO),
         SURVEILLANCE("Flock, plate readers and other surveillance (heard nearby or mapped ahead)", AlertSound.Kind.CAMERA),
         FAKE_WIFI("Possible fake Wi-Fi (evil twin)", AlertSound.Kind.OTHER),
-        PRIVACY("Camera glasses and card skimmers", AlertSound.Kind.OTHER),
+        GLASSES("Camera glasses nearby", AlertSound.Kind.OTHER),
+        SKIMMER("Possible card skimmer (gas pump, ATM)", AlertSound.Kind.OTHER),
         POLICE_CAR("Possible police vehicle", AlertSound.Kind.POLICE),
         PLACE_WATCH("New devices where you're watching", AlertSound.Kind.OTHER),
         SPEED_CAMERA("Speed or red-light camera ahead", AlertSound.Kind.SPEED_CAMERA),
@@ -33,7 +34,8 @@ object AlertNotify {
         Category.RADIO -> Kind.RADIO
         Category.TRACKER -> Kind.TRACKER
         Category.SURVEILLANCE -> Kind.SURVEILLANCE
-        Category.PRIVACY -> Kind.PRIVACY
+        Category.GLASSES -> Kind.GLASSES
+        Category.SKIMMER -> Kind.SKIMMER
         Category.FIRE_EMS, Category.FLEET -> Kind.OTHER
     }
 
@@ -44,9 +46,16 @@ object AlertNotify {
     private fun notifyKey(kind: Kind) = "notify_${kind.name.lowercase()}"
     private fun soundKey(kind: Kind) = "alert_sound_${kind.name.lowercase()}"
 
-    fun enabled(context: Context, kind: Kind): Boolean { migrate(context); return sp(context).getBoolean(notifyKey(kind), true) }
+    /** Camera glasses and card skimmers shared one "privacy" alert before 1.1.28; each starts from its old switches. */
+    private fun legacyKey(key: String) = key.replace("_glasses", "_privacy").replace("_skimmer", "_privacy").takeIf { it != key }
+    private fun read(context: Context, key: String): Boolean {
+        val sp = sp(context)
+        return sp.getBoolean(key, legacyKey(key)?.let { sp.getBoolean(it, true) } ?: true)
+    }
+
+    fun enabled(context: Context, kind: Kind): Boolean { migrate(context); return read(context, notifyKey(kind)) }
     fun setEnabled(context: Context, kind: Kind, on: Boolean) { migrate(context); sp(context).edit().putBoolean(notifyKey(kind), on).apply() }
-    fun soundOn(context: Context, kind: Kind): Boolean { migrate(context); return sp(context).getBoolean(soundKey(kind), true) }
+    fun soundOn(context: Context, kind: Kind): Boolean { migrate(context); return read(context, soundKey(kind)) }
     fun setSound(context: Context, kind: Kind, on: Boolean) { migrate(context); sp(context).edit().putBoolean(soundKey(kind), on).apply() }
 
     /**

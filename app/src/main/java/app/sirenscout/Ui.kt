@@ -91,7 +91,8 @@ fun Category?.color() = when (this) {
     Category.RADIO -> Color(0xFFAB47BC)
     Category.SURVEILLANCE -> Color(0xFF26A69A)
     Category.TRACKER -> Color(0xFFEC407A)
-    Category.PRIVACY -> Color(0xFF8D6E63)
+    Category.GLASSES -> Color(0xFF8D6E63)
+    Category.SKIMMER -> Color(0xFF7CB342)
     null -> Color(0xFF616161)
 }
 
@@ -124,8 +125,14 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
 
         val context = LocalContext.current
         val historyVersion by History.changes.collectAsStateWithLifecycle()
-        val history by produceState(emptyList<Detection>(), historyVersion) {
-            value = withContext(Dispatchers.IO) { History.load(context) }
+        var historyFilter by remember { mutableStateOf(HistoryFilter()) }
+        // A time range reads that stretch from the database, so older days aren't cut off by the newest-5000 limit.
+        val historyWindow = historyFilter.window(System.currentTimeMillis())
+        val history by produceState(emptyList<Detection>(), historyVersion, historyFilter.range, historyFilter.customFrom, historyFilter.customTo) {
+            value = withContext(Dispatchers.IO) {
+                if (historyWindow.first == null && historyWindow.second == null) History.load(context)
+                else History.between(context, historyWindow.first, historyWindow.second)
+            }
         }
 
         var exportSafe by remember { mutableStateOf(true) }
@@ -222,7 +229,9 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                 compareByDescending<Detection> { it.signature != null }.thenByDescending { it.rssi }
             )
             Tab.WITH_ME -> visible.mapNotNull { d -> d.withYou?.let { d to it.first } }.sortedByDescending { it.second }.map { it.first }
-            Tab.HISTORY -> history.filterNot(hidden::hides)
+            Tab.HISTORY -> history.filter { d ->
+                !hidden.hides(d) && historyFilter.matches(d, now, AiGuesser.lookup(d)?.let { "${it.label} ${it.category} ${it.why}" })
+            }
             Tab.AIR -> emptyList()
         }
 
@@ -362,7 +371,8 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                 else Button(onClick = onStart) { Text("Start") }
             }
         }
-        val sourceRow: @Composable () -> Unit = {
+        val sourceRow: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (tab == Tab.HISTORY) HistoryFilterBar(historyFilter) { historyFilter = it }
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -386,7 +396,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                     )
                 }
             }
-        }
+        } }
 
         Scaffold { padding ->
             if (showMap) {
@@ -627,11 +637,16 @@ private fun Header(status: ScanStatus, onStart: () -> Unit, onStop: () -> Unit, 
 
 @Composable
 private fun AlertBanner(active: List<Detection>, running: Boolean) {
-    val strongest = active.maxByOrNull { it.rssi }
+    val strongest = AlertHeadline.lead(active)
     val cars by PoliceCars.groups.collectAsStateWithLifecycle()
+    val emergency = AlertHeadline.isEmergency(strongest?.signature?.category)
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (strongest != null) AlertRed else MaterialTheme.colorScheme.surfaceVariant
+            containerColor = when {
+                strongest == null -> MaterialTheme.colorScheme.surfaceVariant
+                emergency -> AlertRed
+                else -> strongest.signature?.category.color()
+            }
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -643,11 +658,12 @@ private fun AlertBanner(active: List<Detection>, running: Boolean) {
                 )
             } else {
                 Text(
-                    "Emergency equipment nearby (${active.size})",
+                    AlertHeadline.title(active).orEmpty(),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White,
                 )
                 val where = if (strongest.source == Source.RF) strongest.id else "${strongest.rssi} dBm, ${away(distanceText(strongest))}"
                 Text("${strongest.signature?.label} - $where", color = Color.White)
+                AlertHeadline.others(active)?.let { Text(it, color = Color.White) }
                 for (car in cars) Text("Possible police vehicle: ${car.label}", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }

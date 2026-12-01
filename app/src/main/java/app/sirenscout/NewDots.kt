@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object NewDots {
     /** Settings section (SettingsPage name) -> versionCode of the release that last added something to it. */
     val NEW_SINCE = mapOf(
-        "ALERTS" to 121,   // 1.1.10 Sound/Notify per alert, 1.1.13 speak alerts, 1.1.14 snooze length, 1.1.19 floating bubble
+        "ALERTS" to 130,   // 1.1.10 Sound/Notify per alert, 1.1.13 speak alerts, 1.1.14 snooze length, 1.1.19 floating bubble, 1.1.28 glasses / skimmers split
         "AIR" to 120,      // 1.1.18 drones over Wi-Fi Aware
         "CAR" to 118,      // 1.1.16 start in the car
         "STORAGE" to 123,  // 1.1.21 cameras ahead of time

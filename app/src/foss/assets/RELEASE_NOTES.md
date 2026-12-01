@@ -2,6 +2,13 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.28 · Nov 30, 2026
+- History search: a search box (names, makers, addresses, what matched, the AI's guess), time ranges (last hour, today, yesterday, last 7 days, or a custom from / to date and time) and alert-type chips, to pull up everything from a stretch of time.
+- Camera glasses and card skimmers are now separate, each with its own color and its own Sound / Notify switches in Settings > Alerts (they start with your old setting).
+- Meta Quest VR headsets are no longer flagged as camera glasses; they're listed as a VR headset.
+- The red "Emergency equipment nearby" banner is only for police, fire / EMS, fleet gear and radios. Camera glasses, skimmers and surveillance get their own wording and color (main screen, map and car display).
+- Fixed: a network briefly reported without its name could match on its address alone (an Inseego home internet box showed as a vehicle router).
+
 ## 1.1.27 · Nov 30, 2026
 - Crime hotspots (Settings > Police call data, off until you turn it on): places where car break-ins, car thefts or robberies were reported often in the last 90 days, from the city's own data - New Orleans and Dallas so far - shown in purple on the map. Parked a minute near one, Siren says so ("Car break-ins reported often near here: 12 in the last 90 days, most around 8-10 PM"); robbery spots warn at night, on foot or stopped. Own Sound/Notify switches and its own map filter.
 

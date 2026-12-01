@@ -53,6 +53,7 @@ object DeviceGuesser {
             if (vendor == null) vendor = memberUuids[u]
         }
         if (kind == null) kind = record?.bytes?.let(::appearanceKind)
+        if (vendor?.startsWith("Meta") == true && isQuest(record?.deviceName)) kind = "Quest VR headset"
         // Phones and watches use random addresses; their first bytes say nothing about the maker.
         if (vendor == null && Build.VERSION.SDK_INT >= 35 && r.device.addressType == BluetoothDevice.ADDRESS_TYPE_PUBLIC) {
             vendor = ouiVendor(r.device.address)
@@ -96,6 +97,9 @@ object DeviceGuesser {
 
     /** Registered owner of a MAC address's first three bytes, if known. */
     fun companyName(id: Int): String? = companies[id]
+
+    /** A Meta Quest VR headset's broadcast name ("Quest 3S", "Quest 3", "Quest Pro"). */
+    fun isQuest(name: String?) = name != null && Regex("\\bquest\\b", RegexOption.IGNORE_CASE).containsMatchIn(name)
 
     fun ouiVendor(address: String): String? =
         address.replace(":", "").take(6).toIntOrNull(16)?.let { ouis[it] }

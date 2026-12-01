@@ -186,7 +186,8 @@ private fun AlertsPage() {
         "Plate readers, Flock and surveillance sensors" to listOf(AlertNotify.Kind.SURVEILLANCE),
         "Speed and red-light cameras ahead" to listOf(AlertNotify.Kind.SPEED_CAMERA),
         "Fake Wi-Fi networks" to listOf(AlertNotify.Kind.FAKE_WIFI),
-        "Camera glasses and card skimmers" to listOf(AlertNotify.Kind.PRIVACY),
+        "Camera glasses nearby" to listOf(AlertNotify.Kind.GLASSES),
+        "Possible card skimmers" to listOf(AlertNotify.Kind.SKIMMER),
         "Traffic-stop and crash hotspots ahead" to listOf(AlertNotify.Kind.HOTSPOT, AlertNotify.Kind.CRASH_HOTSPOT),
         "Fire / EMS and fleet gear" to listOf(AlertNotify.Kind.OTHER),
     )

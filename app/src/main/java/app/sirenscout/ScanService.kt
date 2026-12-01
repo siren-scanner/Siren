@@ -649,10 +649,14 @@ class ScanService : Service() {
         // A fake copy of your network uses your network's name, so hiding that name mustn't hide it;
         // hiding its address (Hide > this device) still does.
         if (if (forced != null) Hidden.rules.value.hidesAddress(source, address) else isHidden(source, address, name)) return
+        // A scan sometimes leaves the name out (a blank SSID, a short BLE advert). Match with the name
+        // already known for this device, or a name that rules a match out (an Inseego home box,
+        // a Quest headset) is missed and the address alone matches.
+        val knownName = name ?: Detections.items.value["${source.name}|$address"]?.name
         // Your own rules win over built-in signatures, so you can relabel or catch local gear.
         val (sig, reason) = forced ?: tracker?.let { it to Trackers.REASONS[it.id] }
-            ?: WatchRules.match(address, name)
-            ?: Signatures.matchWithReason(source, address, name, manufacturerIds, serviceUuids, payload)
+            ?: WatchRules.match(address, knownName)
+            ?: Signatures.matchWithReason(source, address, knownName, manufacturerIds, serviceUuids, payload)
             ?: (null to null)
         val now = System.currentTimeMillis()
         if (VehicleRouters.isRouter(sig)) VehicleRouters.noteSighting(this, address, currentLocation(), now)

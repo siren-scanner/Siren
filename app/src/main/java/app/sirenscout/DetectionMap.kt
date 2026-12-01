@@ -1619,7 +1619,7 @@ fun compass(bearing: Float) = COMPASS[((((bearing % 360f) + 360f + 22.5f) % 360f
 /** The red alert bar across the top of the map: what's detected, how close, and how many more. */
 @Composable
 private fun AlertBar(alerts: List<Detection>, modifier: Modifier, onTap: (Detection) -> Unit) {
-    val strongest = alerts.maxBy { it.rssi }
+    val strongest = AlertHeadline.lead(alerts) ?: return
     // Flash when something new shows up.
     var seen by remember { mutableStateOf(emptySet<String>()) }
     val flash = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -1628,7 +1628,8 @@ private fun AlertBar(alerts: List<Detection>, modifier: Modifier, onTap: (Detect
         if ((now - seen).isNotEmpty()) repeat(3) { flash.animateTo(1f, androidx.compose.animation.core.tween(180)); flash.animateTo(0f, androidx.compose.animation.core.tween(260)) }
         seen = now
     }
-    val red = Color(0xFFE53935)
+    // Red for emergency equipment; camera glasses, skimmers and surveillance in their own color.
+    val red = if (AlertHeadline.isEmergency(strongest.signature?.category)) Color(0xFFE53935) else strongest.signature?.category.color()
     Card(
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.lerp(red, Color.White, flash.value * 0.55f)),
         modifier = modifier.fillMaxWidth().clickable { onTap(strongest) },

@@ -66,6 +66,14 @@ object History {
 
     fun load(context: Context, limit: Int = 5000): List<Detection> = query(context, null, null, limit)
 
+    /** Every encounter, flagged or not, that overlapped [from]..[to] (either end open), newest first. */
+    fun between(context: Context, from: Long?, to: Long?, limit: Int = 20_000): List<Detection> = when {
+        from != null && to != null -> query(context, "first_seen <= ? AND last_seen >= ?", arrayOf(to.toString(), from.toString()), limit)
+        from != null -> query(context, "last_seen >= ?", arrayOf(from.toString()), limit)
+        to != null -> query(context, "first_seen <= ?", arrayOf(to.toString()), limit)
+        else -> load(context, limit)
+    }
+
     /** Flagged encounters (with a signature) that overlapped [from]..[to]. */
     fun flaggedBetween(context: Context, from: Long, to: Long, limit: Int = 2000): List<Detection> =
         query(context, "signature_id IS NOT NULL AND first_seen <= ? AND last_seen >= ?", arrayOf(to.toString(), from.toString()), limit)

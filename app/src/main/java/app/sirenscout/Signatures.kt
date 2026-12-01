@@ -14,7 +14,8 @@ enum class Category(val label: String) {
     RADIO("Radio transmission"),
     SURVEILLANCE("Plate reader / surveillance"),
     TRACKER("Location tracker"),
-    PRIVACY("Camera glasses / card skimmer"),
+    GLASSES("Camera glasses"),
+    SKIMMER("Possible card skimmer"),
 }
 
 enum class Confidence { HIGH, MEDIUM, LOW }
@@ -51,6 +52,9 @@ private fun uuid16(vararg shorts: Int) = shorts.map { "%08x-0000-1000-8000-00805
 
 private val BT = setOf(Source.BLE, Source.BT_CLASSIC)
 private val ALL_RADIOS = setOf(Source.BLE, Source.BT_CLASSIC, Source.WIFI)
+
+/** Meta Quest VR headsets broadcast Meta's IDs like the camera glasses do, but name themselves "Quest 3S" etc. */
+private val QUEST = names("\\bquest\\b")
 
 /**
  * Heuristic signatures for equipment commonly installed in or carried from emergency vehicles.
@@ -315,26 +319,29 @@ object Signatures {
         Signature(
             id = "camera-glasses",
             label = "Camera glasses (Ray-Ban / Oakley Meta, Spectacles, Vuzix)",
-            category = Category.PRIVACY,
+            category = Category.GLASSES,
             confidence = Confidence.MEDIUM,
             sources = setOf(Source.BLE),
             manufacturerIds = setOf(0x0D53, 0x03C2, 0x060C), // Luxottica, Snap, Vuzix
             serviceUuids = uuid16(0xFE45) + "7905fff0-b5ce-4e99-a40f-4b1e122d00d0", // Snap; HeyCyan-based glasses
             note = "Glasses that can quietly take photos and video.",
+            notNames = QUEST,
         ),
         Signature(
             id = "meta-device",
-            label = "Meta device (camera glasses or a Quest headset)",
-            category = Category.PRIVACY,
+            label = "Meta device (possibly camera glasses)",
+            category = Category.GLASSES,
             confidence = Confidence.LOW,
             sources = setOf(Source.BLE),
             manufacturerIds = setOf(0x01AB),
             serviceUuids = uuid16(0xFEB7, 0xFEB8),
+            note = "Meta's glasses and its Quest VR headsets share these IDs; a device named \"Quest\" is a headset and isn't matched.",
+            notNames = QUEST,
         ),
         Signature(
             id = "card-skimmer",
             label = "Possible card skimmer (Bluetooth serial module)",
-            category = Category.PRIVACY,
+            category = Category.SKIMMER,
             confidence = Confidence.MEDIUM,
             sources = BT,
             names = names("^HC-0[356]$", "^RN42", "^BT04-A$"),

@@ -12,12 +12,12 @@ object Crowds {
     private const val RADIUS_M = 300.0
 
     /**
-     * Only gear that businesses use in bulk: fleet gear, EMS, camera glasses / skimmers, and
+     * Only gear that businesses use in bulk: fleet gear, EMS, camera glasses, skimmers, and
      * low-confidence police matches (Motorola radios, breath testers...). Never confident police or
      * surveillance gear: five body cams in one spot is an incident or a precinct - exactly when you
      * want the alert.
      */
-    private val BUSINESS_PRONE = setOf(Category.FLEET, Category.FIRE_EMS, Category.PRIVACY)
+    private val BUSINESS_PRONE = setOf(Category.FLEET, Category.FIRE_EMS, Category.GLASSES, Category.SKIMMER)
 
     fun appliesTo(sig: Signature) =
         sig.category in BUSINESS_PRONE || (sig.category == Category.POLICE && sig.confidence == Confidence.LOW)

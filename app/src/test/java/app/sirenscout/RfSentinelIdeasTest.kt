@@ -28,7 +28,8 @@ class RfSentinelIdeasTest {
         assertEquals("flock", Signatures.match(Source.WIFI, "B4:1E:52:00:00:01", "x")?.id)
         assertEquals("phone-forensics", Signatures.match(Source.WIFI, "70:B3:D5:71:F0:01", "x")?.id)
         assertEquals("ptt-button", Signatures.match(Source.BLE, "4A:00:00:00:00:01", "PTT-Z01")?.id)
-        assertEquals(Category.PRIVACY, Signatures.byId("card-skimmer")?.category)
+        assertEquals(Category.SKIMMER, Signatures.byId("card-skimmer")?.category)
+        assertEquals(Category.GLASSES, Signatures.byId("camera-glasses")?.category)
         assertEquals(Trackers.SMARTTAG, Trackers.classify(emptyMap(), mapOf(0xFD59 to byteArrayOf(1)), emptySet()))
     }
 

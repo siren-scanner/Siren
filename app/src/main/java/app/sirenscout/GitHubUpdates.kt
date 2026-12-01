@@ -15,16 +15,29 @@ object GitHubUpdates {
     /** SHA-256 of the project's release signing certificate (public: anyone can read it from the APK). */
     private const val PROJECT_CERT = "fd0c6a60323b7eddeb464690dd9ef104b9d1ae448fb28b09480a15c89f746403"
 
-    val releasesUrl get() = "${BuildConfig.REPO_URL}/releases/latest"
+    /** The Gemini edition has its own releases (tags ending "-gemini"), never GitHub's "Latest". */
+    private val channel get() = BuildConfig.RELEASE_CHANNEL
+
+    val releasesUrl get() = "${BuildConfig.REPO_URL}/releases" + if (channel.isEmpty()) "/latest" else ""
 
     data class Latest(val version: String, val url: String)
 
-    /** Newest release on GitHub. Throws on network trouble. */
+    /** Newest release on GitHub (for this edition's channel). Throws on network trouble. */
     fun latest(): Latest {
         val repo = BuildConfig.REPO_URL.removePrefix("https://github.com/").trimEnd('/')
-        val j = JSONObject(PoliceData.get("https://api.github.com/repos/$repo/releases/latest"))
+        if (channel.isEmpty()) {
+            val j = JSONObject(PoliceData.get("https://api.github.com/repos/$repo/releases/latest"))
+            return Latest(j.getString("tag_name").removePrefix("v"), j.optString("html_url", releasesUrl))
+        }
+        val list = org.json.JSONArray(PoliceData.get("https://api.github.com/repos/$repo/releases?per_page=30"))
+        val j = newestInChannel(list, channel) ?: throw java.io.IOException("no $channel release yet")
         return Latest(j.getString("tag_name").removePrefix("v"), j.optString("html_url", releasesUrl))
     }
+
+    /** The newest published release whose tag ends "-[channel]" (GitHub lists newest first). */
+    internal fun newestInChannel(list: org.json.JSONArray, channel: String): JSONObject? =
+        (0 until list.length()).map { list.getJSONObject(it) }
+            .firstOrNull { !it.optBoolean("draft") && it.optString("tag_name").endsWith("-$channel") }
 
     /** -1, 0 or 1 comparing dotted versions ("1.0.9" < "1.0.10"); suffixes like "-test" are ignored. */
     fun compare(a: String, b: String): Int {

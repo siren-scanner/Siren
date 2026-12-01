@@ -43,6 +43,7 @@ Signatures live in [`Signatures.kt`](app/src/main/java/app/sirenscout/Signatures
 | Edition | Package | Notes |
 |---|---|---|
 | `foss` | `app.sirenscout.foss` | The open-source edition, for F-Droid. No Google libraries. |
+| `gemini` | `app.sirenscout.gemini` | **Siren Gemini**, a prototype on GitHub (pre-releases tagged `-gemini`): the public edition plus Google Play services and on-device AI (Gemini Nano through ML Kit, closed source) - device guesses, Ask and Summarize in History, scan recaps, What is this?, watch-rule suggestions, police-activity summaries. Needs a phone with Gemini Nano. Not on F-Droid. |
 | `stable` / `beta` | `app.sirenscout` / `.beta` | The maintainer's own builds: add Google Play services (in-app "turn on location" prompt) and on-device AI guesses (Gemini Nano through ML Kit, closed source), and update themselves from a private server. |
 
 Build the open-source edition with:

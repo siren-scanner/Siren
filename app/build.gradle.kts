@@ -67,10 +67,12 @@ android {
         }
     }
 
-    // Three apps that install side by side, each with its own data and car-display port:
+    // Four apps that install side by side, each with its own data and car-display port:
     //  - "Siren" (stable) and "Siren Test" (new features first) update themselves from the
     //    maintainer's own server and use Google Play services and on-device AI;
-    //  - "foss" is the open-source edition built by F-Droid: no Google libraries, no self-updates.
+    //  - "foss" is the open-source edition built by F-Droid: no Google libraries, no self-updates;
+    //  - "gemini" is a public prototype on GitHub: the open-source edition's settings plus the
+    //    maintainer's Google extras (on-device Gemini Nano AI, location prompt). Not for F-Droid.
     flavorDimensions += "channel"
     defaultConfig {
         // Only the public (foss) edition links to the project page for suggestions; the
@@ -80,6 +82,8 @@ android {
         // The open-source edition only talks to open services (no hexdb.io lookups).
         buildConfigField("boolean", "PUBLIC_EDITION", "false")
         buildConfigField("boolean", "VECTOR_BUNDLED", bundleVectorMap.toString())
+        // GitHub releases this edition updates from: "" = the main (Latest) releases, else tags ending "-<channel>".
+        buildConfigField("String", "RELEASE_CHANNEL", "\"\"")
     }
     productFlavors {
         create("stable") {
@@ -100,6 +104,18 @@ android {
             buildConfigField("int", "CAR_PORT", "8081")
             buildConfigField("boolean", "TEST_BUILD", "true")
         }
+        create("gemini") {
+            dimension = "channel"
+            applicationIdSuffix = ".gemini"
+            resValue("string", "app_name", "Siren Gemini")
+            buildConfigField("String", "UPDATE_URL", "\"\"")
+            buildConfigField("String", "UPDATE_FALLBACK_URL", "\"\"")
+            buildConfigField("String", "REPO_URL", "\"$repoUrl\"")
+            buildConfigField("boolean", "PUBLIC_EDITION", "true")
+            buildConfigField("String", "RELEASE_CHANNEL", "\"gemini\"")
+            buildConfigField("int", "CAR_PORT", "8083")
+            buildConfigField("boolean", "TEST_BUILD", "false")
+        }
         create("foss") {
             dimension = "channel"
             applicationIdSuffix = ".foss"
@@ -116,6 +132,7 @@ android {
         // Google Play services and ML Kit code, shared by the two self-updating apps.
         getByName("stable").java.srcDir("src/google/java")
         getByName("beta").java.srcDir("src/google/java")
+        getByName("gemini").java.srcDir("src/google/java") // public, but none of the private res/assets below
         // The maintainer's own network settings (update server address), if present; not shared.
         getByName("stable").res.srcDir(rootProject.file("private/res"))
         getByName("beta").res.srcDir(rootProject.file("private/res"))
@@ -156,9 +173,11 @@ dependencies {
     // Google libraries: only in Siren and Siren Test, never in the open-source (foss) edition.
     "stableImplementation"("com.google.android.gms:play-services-location:21.3.0")
     "betaImplementation"("com.google.android.gms:play-services-location:21.3.0")
+    "geminiImplementation"("com.google.android.gms:play-services-location:21.3.0")
     // On-device Gemini Nano (still a beta library).
     "stableImplementation"("com.google.mlkit:genai-prompt:1.0.0-beta4")
     "betaImplementation"("com.google.mlkit:genai-prompt:1.0.0-beta4")
+    "geminiImplementation"("com.google.mlkit:genai-prompt:1.0.0-beta4")
     // Play services pulls in an old Fragment that mishandles activity results; pin a fixed one.
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     testImplementation("junit:junit:4.13.2")

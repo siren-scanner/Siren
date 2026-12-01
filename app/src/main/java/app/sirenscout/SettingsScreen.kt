@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 private enum class SettingsPage(val title: String, val summary: String) {
     ALERTS("Alerts", "Sounds, signal strength, police following you, unknown trackers"),
     CAMERAS("Cameras", "Plate readers, speed and red-light cameras on the map and alert distance"),
-    POLICE("Police call data", "Traffic-stop hotspots and live police calls from cities' open data"),
+    POLICE("Police call data", "Traffic-stop hotspots and live police calls from cities' open data, US fatal crashes"),
     AIR("Drones & aircraft", "Drones' Remote ID, police helicopters and planes"),
     SCANNING("Scanning", "Start when your car connects, auto-optimize, Wi-Fi, screen off, turning things on"),
     MAP("Map", "Your location marker, map text size"),
@@ -109,7 +109,11 @@ fun SettingsScreen(onClose: () -> Unit) {
                         }
                         SettingsPage.ALERTS -> AlertSettings()
                         SettingsPage.CAMERAS -> CameraSettings()
-                        SettingsPage.POLICE -> PoliceDataSettings()
+                        SettingsPage.POLICE -> {
+                            PoliceDataSettings()
+                            HorizontalDivider()
+                            FatalCrashSettings()
+                        }
                         SettingsPage.AIR -> AirSettings()
                         SettingsPage.SCANNING -> {
                             val prefs = Prefs(LocalContext.current)
@@ -637,6 +641,61 @@ private fun AirSettings() {
 }
 
 /** The optional US aircraft registry download, and online lookups at hexdb.io. */
+/** The optional US fatal-crash download (NHTSA FARS) and its "deadly stretch ahead" warning. */
+@Composable
+private fun FatalCrashSettings() {
+    val context = LocalContext.current
+    val prefs = Prefs(context)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var installed by remember { mutableStateOf(FatalCrashes.installed(context)) }
+    var busy by remember { mutableStateOf(false) }
+    var done by remember { mutableFloatStateOf(-1f) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var alerts by remember { mutableStateOf(prefs.fatalCrashAlerts) }
+    Text("Fatal crashes (whole US)", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Every fatal crash on US public roads in recent years, from NHTSA's national records (FARS) - including rural " +
+            "roads that have no city data. A separate download (about 3 MB, kept compressed). Places where more than one " +
+            "person died show as crash spots on the map; single crashes show when you zoom in. The records are published " +
+            "about a year and a half late, so the newest crashes aren't in it yet.",
+        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+    )
+    if (installed) Text(
+        "Downloaded · crashes from ${FatalCrashes.years(context) ?: "?"} · %.1f MB".format(FatalCrashes.sizeBytes(context) / 1e6),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    if (busy) {
+        if (done >= 0f) androidx.compose.material3.LinearProgressIndicator(progress = { done }, modifier = Modifier.fillMaxWidth())
+        else androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.Gray) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(enabled = !busy, onClick = {
+            busy = true; done = -1f; message = null
+            scope.launch {
+                val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        FatalCrashes.download(context) { read, total -> if (total > 0) done = (read.toFloat() / total).coerceIn(0f, 1f) }
+                        lastKnownLocation(context)?.let { FatalCrashes.refreshAround(context, it.latitude, it.longitude) }
+                    }
+                }
+                busy = false
+                installed = FatalCrashes.installed(context)
+                message = result.fold({ "Done." }, { "Download failed: ${it.message ?: it.javaClass.simpleName}. Check the internet connection and try again." })
+            }
+        }) { Text(if (installed) "Update" else "Download (3 MB)") }
+        if (installed) TextButton(enabled = !busy, onClick = {
+            FatalCrashes.delete(context); installed = false; message = "Deleted."
+        }) { Text("Delete") }
+    }
+    if (installed) SettingRow(
+        "Warn about deadly stretches ahead",
+        "While driving, a warning before a place where people died in ${FatalCrashes.ALERT_MIN} or more separate crashes. " +
+            "Its sound and notification follow the crash hotspot switches in Settings > Alerts.",
+        alerts,
+    ) { alerts = it; prefs.fatalCrashAlerts = it }
+}
+
 @Composable
 private fun AircraftDetailsSettings() {
     val context = LocalContext.current
@@ -980,8 +1039,10 @@ private fun StorageSettings() {
     var mapBytes by remember { mutableStateOf(-1L) }
     var policeBytes by remember { mutableStateOf(-1L) }
     var registryBytes by remember { mutableStateOf(-1L) }
+    var crashBytes by remember { mutableStateOf(-1L) }
     androidx.compose.runtime.LaunchedEffect(refresh) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            crashBytes = FatalCrashes.sizeBytes(context)
             mapBytes = MapCache.sizeBytes(context)
             policeBytes = PoliceData.sizeBytes(context)
             registryBytes = AircraftRegistry.sizeBytes(context)
@@ -1034,6 +1095,15 @@ private fun StorageSettings() {
         style = MaterialTheme.typography.bodySmall, color = Color.Gray,
     )
     if (registryBytes > 0) OutlinedButton(onClick = { background { AircraftRegistry.delete(context) } }) { Text("Delete aircraft registry") }
+    HorizontalDivider()
+
+    Text("Fatal crashes", style = MaterialTheme.typography.titleSmall)
+    Text(
+        if (crashBytes == 0L) "Not downloaded (Settings > Police call data)."
+        else "${mb(crashBytes)} - the optional US fatal-crash download.",
+        style = MaterialTheme.typography.bodySmall, color = Color.Gray,
+    )
+    if (crashBytes > 0) OutlinedButton(onClick = { background { FatalCrashes.delete(context) } }) { Text("Delete fatal crashes") }
     HorizontalDivider()
     Text(
         "Your detection history and settings are kept until you delete them (History tab > Delete, or uninstalling Siren).",

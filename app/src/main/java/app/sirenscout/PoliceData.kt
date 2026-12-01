@@ -220,7 +220,15 @@ object PoliceData {
                 setStatus(feed.id, "${spots[key]!!.size} hotspots · updated ${ago(lastFetch[key]!!)}")
             }
         }
-        _hotspots.value = spots
+        _hotspots.value = spots + extras
+    }
+
+    /** Crash spots from other sources (the optional US fatal-crash download), kept apart from the city feeds. */
+    private val extras = java.util.concurrent.ConcurrentHashMap<String, List<Hotspot>>()
+
+    fun putExtra(key: String, spots: List<Hotspot>) {
+        if (spots.isEmpty()) extras.remove(key) else extras[key] = spots
+        _hotspots.value = if (spots.isEmpty()) _hotspots.value - key else _hotspots.value + (key to spots)
     }
 
     suspend fun ensureLoaded(context: Context) = mutex.withLock { loadLocked(context) }
@@ -230,7 +238,7 @@ object PoliceData {
     /** Forgets downloaded police and crash data (and looked-up addresses); it downloads again when needed. */
     suspend fun clear(context: Context) = mutex.withLock {
         dir(context).listFiles()?.filter { it.name != "feeds.json" }?.forEach { it.delete() }
-        _hotspots.value = emptyMap()
+        _hotspots.value = extras.toMap()
         _live.value = emptyMap()
         _status.value = emptyMap()
         lastFetch.clear()

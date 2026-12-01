@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.31 · Dec 1, 2026
+- Fatal crashes, whole US (optional download, Settings > Police call data, about 3 MB): every fatal crash on US public roads from 2020 to 2024, from NHTSA's national records, rural roads included. Places where people died in two or more separate crashes show as crash spots on the map, and while driving Siren warns "Deadly stretch ahead". Works without Police call data turned on.
+
 ## 1.1.30 · Dec 1, 2026
 - "Start scanning when my car connects" moved to Settings > Scanning (it was under Car display).
 

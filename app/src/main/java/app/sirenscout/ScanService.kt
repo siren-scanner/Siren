@@ -867,12 +867,51 @@ class ScanService : Service() {
         lastLocation?.let { SearchTogether.myLat = it.latitude; SearchTogether.myLon = it.longitude }
         checkKnownCameras(loc)
         checkPoliceData(loc)
+        checkFatalCrashes(loc)
     }
 
     // --- Police call data from cities' open data ---
 
     private val hotspotAlertedAt = HashMap<String, Long>()
     private var lastPoliceRefresh = 0L
+    private var fatalRefreshAt: Location? = null
+
+    /**
+     * The optional US fatal-crash download: keeps the crash places around you loaded (for the map),
+     * and while driving warns of a place ahead where more than one person died in separate crashes.
+     */
+    private fun checkFatalCrashes(loc: Location) {
+        if (loc.accuracy > 100f || !FatalCrashes.installed(this)) return
+        val last = fatalRefreshAt
+        if (last == null || last.distanceTo(loc) > 10_000f) {
+            fatalRefreshAt = loc
+            scope.launch(Dispatchers.IO) { FatalCrashes.refreshAround(this@ScanService, loc.latitude, loc.longitude) }
+        }
+        if (!prefs.fatalCrashAlerts) return
+        val heading = loc.takeIf { it.hasBearing() && it.speed >= 5f }?.bearing ?: return
+        val places = PoliceData.hotspots.value[FatalCrashes.FEED_ID].orEmpty()
+        if (places.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val radius = AutoTune.cameraAlertM(prefs, loc.speed).toDouble().coerceAtLeast(300.0)
+        val (spot, distance) = PoliceData.hotspotsAhead(places, loc.latitude, loc.longitude, heading, radius, FatalCrashes.ALERT_MIN)
+            .sortedBy { it.second }.firstOrNull { now - (hotspotAlertedAt[it.first.id] ?: 0L) > HOTSPOT_REALERT_MS } ?: return
+        hotspotAlertedAt[spot.id] = now
+        val title = "Deadly stretch ahead · " + formatShortDistance(distance)
+        val text = "${spot.count} ${spot.what} ${spot.period}"
+        CarDisplay.publishAlert(title, text)
+        val n = NotificationCompat.Builder(this, CH_ALERTS)
+            .setSmallIcon(R.drawable.ic_stat_siren)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$text. From NHTSA's national fatal-crash records (FARS)."))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+            .setContentIntent(DeepLink.intent(this, DeepLink.Place(spot.lat, spot.lon, "Fatal crashes")))
+            .setGroup("siren-hotspot-" + spot.id)
+            .setAutoCancel(true)
+            .setTimeoutAfter(60_000)
+        AlertNotify.alert(this, AlertNotify.Kind.CRASH_HOTSPOT, HOTSPOT_ID_BASE + Math.floorMod(spot.id.hashCode(), 1000), n)
+    }
 
     /** Since when the phone has been (nearly) still, for "parked". */
     private var stillSince = 0L
@@ -923,7 +962,8 @@ class ScanService : Service() {
         if (!prefs.hotspotAlerts && !prefs.crashAlerts) return
         // Only while driving: "ahead" needs a direction, and walkers don't get pulled over.
         val heading = loc.takeIf { it.hasBearing() && it.speed >= 5f }?.bearing ?: return
-        val all = PoliceData.hotspots.value.values.flatten().filterNot { it.isCrime }
+        // The fatal-crash download has its own check (checkFatalCrashes).
+        val all = PoliceData.hotspots.value.filterKeys { it != FatalCrashes.FEED_ID }.values.flatten().filterNot { it.isCrime }
             .filter { if (it.isCrashes) prefs.crashAlerts else prefs.hotspotAlerts }
         if (all.isEmpty()) return
         val radius = AutoTune.cameraAlertM(prefs, loc.speed).toDouble().coerceAtLeast(200.0)

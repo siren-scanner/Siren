@@ -30,7 +30,7 @@ object NewDots {
         "CAR" to 118,      // 1.1.16 start in the car
         "STORAGE" to 123,  // 1.1.21 cameras ahead of time
         "SCANNING" to 132, // 1.1.24 keep the screen on while charging, 1.1.30 start-in-the-car moved here
-        "POLICE" to 129,   // 1.1.27 crime hotspots
+        "POLICE" to 133,   // 1.1.27 crime hotspots, 1.1.31 US fatal crashes
         "AI" to 131,       // 1.1.29 AI helpers, second opinion, scan summaries
     )
     /** Installs that had Siren before dots existed are treated as coming from 1.1.9. */

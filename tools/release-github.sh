@@ -16,6 +16,7 @@ YES=0; [[ ${1:-} == --yes ]] && YES=1
 if [[ -n ${JAVA_HOME:-} ]]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 CERT=fd0c6a60323b7eddeb464690dd9ef104b9d1ae448fb28b09480a15c89f746403
 REGISTRY=updates/data/aircraft-registry.txt.gz
+CRASHES=updates/data/fatal-crashes.txt.gz   # tools/build-fatal-crashes.py
 YML=docs/fdroid/app.sirenscout.foss.yml
 # Optional: an fdroidserver data folder (with ../venv) to lint the F-Droid metadata; skipped if unset.
 FDROID_DATA=${FDROID_DATA:-}
@@ -36,6 +37,7 @@ git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die "$TAG already exist
 grep -q "^## $NAME " app/src/foss/assets/RELEASE_NOTES.md || die "no '## $NAME' section in app/src/foss/assets/RELEASE_NOTES.md"
 [[ -s fastlane/metadata/android/en-US/changelogs/$CODE.txt ]] || die "no fastlane changelog $CODE.txt"
 [[ -s $REGISTRY ]] || die "$REGISTRY missing"
+[[ -s $CRASHES ]] || die "$CRASHES missing"
 
 step "Personal-info check of every unpushed commit"
 tools/pii-check.sh HEAD --not --remotes=origin
@@ -45,7 +47,7 @@ step "Tests and signed public build"
 APK=app/build/outputs/apk/foss/release/app-foss-release.apk
 APKSIGNER=$(ls -d "$HOME"/Android/Sdk/build-tools/*/apksigner | sort -V | tail -1)
 "$APKSIGNER" verify --print-certs "$APK" | grep -qi "SHA-256 digest: $CERT" || die "APK isn't signed with the release key"
-OUT=$(mktemp -d); cp "$APK" "$OUT/Siren-$NAME.apk"; cp "$REGISTRY" "$OUT/"
+OUT=$(mktemp -d); cp "$APK" "$OUT/Siren-$NAME.apk"; cp "$REGISTRY" "$CRASHES" "$OUT/"
 awk -v v="## $NAME " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' app/src/foss/assets/RELEASE_NOTES.md > "$OUT/notes.md"
 echo "Built $OUT/Siren-$NAME.apk"
 
@@ -74,7 +76,7 @@ if (( ! YES )); then read -r -p "Type 'publish' to push and release: " a; [[ $a 
 git tag -a "$TAG" -m "Siren $NAME" "$RELEASE_COMMIT"
 git commit -q -m "F-Droid metadata for $NAME" -- "$YML"
 git push origin main "$TAG"
-gh release create "$TAG" "$OUT/Siren-$NAME.apk" "$OUT/aircraft-registry.txt.gz" --title "Siren $NAME" --notes-file "$OUT/notes.md" --latest
+gh release create "$TAG" "$OUT/Siren-$NAME.apk" "$OUT/aircraft-registry.txt.gz" "$OUT/fatal-crashes.txt.gz" --title "Siren $NAME" --notes-file "$OUT/notes.md" --latest
 
 # The vector map's engine, downloaded on request by the app: one release per MapLibre version.
 VTAG=maplibre-$(sed -n 's/.*MAPLIBRE_VERSION = "\(.*\)"/\1/p' app/src/main/java/app/sirenscout/VectorLib.kt)
@@ -88,7 +90,7 @@ fi
 step "Verify"
 CHECK=$(mktemp -d)
 gh release download "$TAG" -D "$CHECK" -p '*'
-for f in "Siren-$NAME.apk" aircraft-registry.txt.gz; do
+for f in "Siren-$NAME.apk" aircraft-registry.txt.gz fatal-crashes.txt.gz; do
     [[ $(sha256sum < "$OUT/$f") == $(sha256sum < "$CHECK/$f") ]] || die "$f on GitHub doesn't match the build"
 done
 LATEST=$(gh release view --json tagName -q .tagName)

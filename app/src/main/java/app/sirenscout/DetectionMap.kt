@@ -199,7 +199,8 @@ fun DetectionMap(
         located = if (MapFilter.Item.DEVICES in hiddenOnMap) emptyList() else detections.filter { it.lat != null && it.lon != null },
         selected = ui.selected.value,
         cameras = filteredCameras.takeIf { showCameras },
-        hotspots = hotspots.takeIf { showPolice }?.mapValues { (_, spots) ->
+        // The fatal-crash download is its own thing: it shows even with police data off.
+        hotspots = (if (showPolice) hotspots else hotspots.filterKeys { it == FatalCrashes.FEED_ID }).takeIf { it.isNotEmpty() }?.mapValues { (_, spots) ->
             spots.filter { if (it.isCrime) MapFilter.Item.CRIME !in hiddenOnMap else MapFilter.Item.HOTSPOTS !in hiddenOnMap }
         },
         live = liveCalls.takeIf { showPolice && MapFilter.Item.LIVE !in hiddenOnMap },

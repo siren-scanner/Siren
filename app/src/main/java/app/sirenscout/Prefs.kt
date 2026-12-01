@@ -338,6 +338,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("ai_quiet_weak", true)
         set(v) = sp.edit().putBoolean("ai_quiet_weak", v).apply()
 
+    /** Warn while driving towards a place with more than one fatal crash (needs the fatal-crash download). */
+    var fatalCrashAlerts: Boolean
+        get() = sp.getBoolean("fatal_crash_alerts", true)
+        set(v) = sp.edit().putBoolean("fatal_crash_alerts", v).apply()
+
     /** When scanning stops with Siren on screen, show an AI summary of that scan. */
     var aiSummarizeOnStop: Boolean
         get() = sp.getBoolean("ai_summarize_on_stop", false)

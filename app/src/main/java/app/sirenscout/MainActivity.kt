@@ -66,6 +66,10 @@ class MainActivity : ComponentActivity() {
         WatchRules.init(this)
         LocationMarker.init(this)
         AiGuesser.init(this)
+        // Fatal-crash places around where the phone last was, for the map before scanning starts.
+        if (FatalCrashes.installed(this)) lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            lastKnownLocation(this@MainActivity)?.let { FatalCrashes.refreshAround(this@MainActivity, it.latitude, it.longitude) }
+        }
         Flights.load(this)
         DeepLink.handle(intent)
         // A scanned join link only once: not again on rotation, or when reopened from recent apps.

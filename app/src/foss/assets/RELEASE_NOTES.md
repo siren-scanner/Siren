@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 1.1.32 · Dec 1, 2026
+- Picking your car for "Start scanning when my car connects" (Settings > Scanning) is now a drop-down instead of a long list of every paired Bluetooth device. You can still pick more than one.
+
 ## 1.1.31 · Dec 1, 2026
 - Fatal crashes, whole US (optional download, Settings > Police call data, about 3 MB): every fatal crash on US public roads from 2020 to 2024, from NHTSA's national records, rural roads included. Places where people died in two or more separate crashes show as crash spots on the map, and while driving Siren warns "Deadly stretch ahead". Works without Police call data turned on.
 

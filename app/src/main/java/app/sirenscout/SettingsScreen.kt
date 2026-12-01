@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.horizontalScroll
@@ -854,15 +855,41 @@ private fun CarStartSettings() {
             "No paired Bluetooth devices yet - pair the phone with your car first (or allow Nearby devices for Siren).",
             style = MaterialTheme.typography.bodySmall, color = Color.Gray,
         )
-        paired.forEach { (address, name) ->
-            val picked = address in cars
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(checked = picked, onCheckedChange = { v ->
-                    cars = if (v) cars + address else cars - address
-                    CarStart.setCars(context, cars)
-                })
+        // A drop-down, so a long list of paired headphones, watches and speakers doesn't fill the page.
+        if (paired.isNotEmpty()) {
+            var open by remember { mutableStateOf(false) }
+            val names = paired.filter { it.first in cars }.map { it.second }
+            androidx.compose.foundation.layout.Box {
+                OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        if (names.isEmpty()) "Pick your car" else names.joinToString(", "),
+                        modifier = Modifier.weight(1f), maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Text(" \u25BE")
+                }
+                androidx.compose.material3.DropdownMenu(
+                    expanded = open, onDismissRequest = { open = false },
+                    modifier = Modifier.heightIn(max = 360.dp),
+                ) {
+                    paired.forEach { (address, name) ->
+                        val picked = address in cars
+                        // Stays open after a tap, so more than one car can be picked.
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(name) },
+                            leadingIcon = { androidx.compose.material3.Checkbox(checked = picked, onCheckedChange = null) },
+                            onClick = {
+                                cars = if (picked) cars - address else cars + address
+                                CarStart.setCars(context, cars)
+                            },
+                        )
+                    }
+                }
             }
+            if (names.isEmpty()) Text(
+                "Nothing picked yet: scanning won't start by itself until you pick your car.",
+                style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB300),
+            )
         }
         SettingRow("Record the drive", "Saves the route of a scan the car started (Map > Layers > Drives), even if Record my drives is off.", record) {
             record = it; CarStart.setRecord(context, it)

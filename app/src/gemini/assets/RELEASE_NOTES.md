@@ -2,6 +2,9 @@
 
 Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano AI and Google Play services (for the "turn on location" prompt). It needs a phone with Gemini Nano through Android AICore (for example Pixel 9 and 10); Settings > On-device AI says whether yours is supported. Everything runs on the phone; nothing is sent anywhere. It installs next to the regular open-source Siren. Newest first.
 
+## 1.1.32 · Dec 1, 2026
+- Picking your car for "Start scanning when my car connects" (Settings > Scanning) is now a drop-down instead of a long list of every paired Bluetooth device. You can still pick more than one.
+
 ## 1.1.31 · Dec 1, 2026
 - Fatal crashes, whole US (optional download, Settings > Police call data, about 3 MB): every fatal crash on US public roads from 2020 to 2024, from NHTSA's national records, rural roads included. Places where people died in two or more separate crashes show as crash spots on the map, and while driving Siren warns "Deadly stretch ahead". Works without Police call data turned on.
 

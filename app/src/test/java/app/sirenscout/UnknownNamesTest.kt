@@ -50,6 +50,7 @@ class UnknownNamesTest {
         assertEquals("crosswalk button (accessible pedestrian signal)", DeviceGuesser.KNOWN_SERVICES["60054001-f97c-c5a3-9941-1c799c307ddf"]?.second)
         assertEquals("Chamberlain" to "myQ garage door opener", DeviceGuesser.KNOWN_SERVICES["26d91a37-c279-4d0f-96a1-532ce41ce0f6"])
         assertEquals("Govee", DeviceGuesser.UNOFFICIAL_MAKERS[0x8843]?.first)
+        assertEquals("Commercial truck tracker (ELD) (MOTIVE)", guessTitle("MOTIVE · commercial truck tracker (ELD)"))
         assertEquals("Crosswalk button (accessible pedestrian signal)", guessTitle("crosswalk button (accessible pedestrian signal)"))
         assertEquals("Myq garage door opener (Chamberlain)".lowercase(), guessTitle("Chamberlain · myQ garage door opener").lowercase())
         fun d(guess: String) = Detection(Source.BLE, "4A:00:00:00:00:01", null, -70, null, 0, 0, 1, 0, -70, null, null, guess = guess)

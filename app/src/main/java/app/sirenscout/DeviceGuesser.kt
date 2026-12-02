@@ -261,6 +261,7 @@ object DeviceGuesser {
         0x1853 to "earbuds or speaker (LE Audio)",
         0x1828 to "smart-home mesh device (lights, plugs)", 0x1827 to "smart-home mesh device (lights, plugs)",
         0x252A to "Ubiquiti network equipment",
+        0xFC70 to "commercial truck tracker (ELD)", // Motive vehicle gateways and dashcams ("ADBV…")
         0x5348 to "Dreo fan, heater or air purifier",
         0xFFF0 to "Bluetooth gadget (generic chip)", 0xFFE0 to "Bluetooth gadget (generic chip)",
         0xFFB0 to "Bluetooth gadget (generic chip)", 0xFFC0 to "Bluetooth gadget (generic chip)",

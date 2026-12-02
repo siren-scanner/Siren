@@ -2,7 +2,7 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
-## 1.1.33 · Dec 1, 2026
+## 2.0.0 · Dec 1, 2026
 - New look. Tabs across the bottom (Nearby, History, Map, Air, Settings), a big status card that reads at a glance (green all quiet, red police nearby, the alert's own colour for others), and simpler device rows: an icon, a plain name and one line with how far and when.
 - Themes (Settings > Appearance): Navy, Match wallpaper, Midnight (pure black for night driving), Daylight (readable in sun), High contrast, and Auto day / night by sunrise and sunset. Alert colours stay the same in every theme.
 - Driving view: with the phone sideways while scanning (a dash mount), one big status card, the next thing nearby, and big Mute and Map buttons. Switch it off in Settings > Appearance.

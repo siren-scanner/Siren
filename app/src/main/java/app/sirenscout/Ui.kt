@@ -303,7 +303,9 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
         // stranger's phone following you both look "everyday".
         val everydayHidden = if (tab == Tab.ALL && hideEveryday) tabItems.count(Everyday::isEveryday) else 0
         val shown = tabItems.filter {
-            (sourceFilter == null || it.source == sourceFilter) && !(tab == Tab.ALL && hideEveryday && Everyday.isEveryday(it))
+            // The radio-type filter only applies where it can be seen: All, and History's Filters panel.
+            (sourceFilter == null || (tab != Tab.ALL && tab != Tab.HISTORY) || it.source == sourceFilter) &&
+                !(tab == Tab.ALL && hideEveryday && Everyday.isEveryday(it))
         }
 
         if (chooseExport) {
@@ -526,13 +528,14 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
             } else {
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                 val markAt by Marks.selected.collectAsStateWithLifecycle()
-                // Opening a mark scrolls the log to that moment (5 rows sit above the list).
+                // Opening a mark scrolls the log to that moment. Rows above the list in History:
+                // header, the tour offer (if shown), tabs, filters, marks.
                 LaunchedEffect(markAt, tab) {
                     val m = markAt ?: return@LaunchedEffect
                     if (tab != Tab.HISTORY) return@LaunchedEffect
                     val i = shown.indexOfFirst { Marks.around(it, m.time) }.takeIf { it >= 0 }
                         ?: shown.indexOfFirst { it.lastSeen < m.time }.takeIf { it >= 0 } ?: return@LaunchedEffect
-                    listState.animateScrollToItem(5 + i)
+                    listState.animateScrollToItem((if (offerTour) 5 else 4) + i)
                 }
                 LazyColumn(
                     state = listState,

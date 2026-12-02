@@ -1,1 +1,0 @@
-New look: bottom tabs, a big at-a-glance status card, simpler device rows and details, a cleaner History search, regrouped Settings. Themes (Navy, Midnight, Daylight, High contrast, Auto day/night) and a driving view for dash mounts.

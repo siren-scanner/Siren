@@ -122,7 +122,10 @@ object DeviceGuesser {
         // Locally administered BSSIDs are made up by the access point. Routers usually make their
         // extra networks by setting that bit on their own address, so with it cleared the maker shows.
         val vendor = wps?.manufacturer?.let(::tidyMaker)
-            ?: if (first and 0x02 == 0) ouiVendor(bssid) else ouiVendor(realAddress(bssid))
+            ?: if (first and 0x02 == 0) ouiVendor(bssid)
+            // Only for hidden networks: a named one with a made-up address is usually a phone's
+            // hotspot with a fully random address, where clearing the bit gives a random maker.
+            else if (ssid == null) ouiVendor(realAddress(bssid)) else null
         val kind = ssid?.let { s -> SSID_KINDS.firstOrNull { it.first.containsMatchIn(s) }?.second }
             ?: wps?.modelText?.let { m -> if (ssid == null) "$m (hidden network)" else m }
             ?: if (ssid == null) "hidden Wi-Fi network" else null

@@ -101,10 +101,17 @@ object SearchTogether {
     fun pretty(code: String) = code.chunked(4).joinToString("-")
     fun normalize(input: String) = input.uppercase().filter { it in ALPHABET }
 
-    internal fun keysFor(code: String): Pair<ByteArray, SecretKeySpec> {
-        val h = MessageDigest.getInstance("SHA-256").digest("siren-search|$code".toByteArray())
-        return h.copyOfRange(0, 4) to SecretKeySpec(h.copyOfRange(16, 32), "AES")
+    /**
+     * Session id and key from the code, by PBKDF2 (slow on purpose), so someone who records the
+     * packets can't cheaply try every code. Since 2.0.1; earlier versions can't join these searches.
+     */
+    internal fun keysFor(code: String): Pair<ByteArray, SecretKeySpec> = keyCache.getOrPut(code) {
+        val spec = javax.crypto.spec.PBEKeySpec(code.toCharArray(), "siren-search-2".toByteArray(), KDF_ROUNDS, 256 + 32)
+        val h = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        h.copyOfRange(32, 36) to SecretKeySpec(h.copyOfRange(0, 32), "AES")
     }
+    private const val KDF_ROUNDS = 60_000
+    private val keyCache = java.util.concurrent.ConcurrentHashMap<String, Pair<ByteArray, SecretKeySpec>>()
 
     // --- Messages ---
 

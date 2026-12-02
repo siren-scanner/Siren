@@ -1,0 +1,1 @@
+Fixes from a code review (History marks, hidden type filter, driving view, maker names) and security hardening for the car display and Search together (all phones need 2.0.1 to search together).

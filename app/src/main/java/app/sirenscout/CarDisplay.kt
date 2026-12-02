@@ -116,9 +116,10 @@ object CarDisplay {
         if (!isPrivate(client.inetAddress)) return // not from a local / hotspot device
         if (!allowedHere(client.localAddress)) return // e.g. someone else on a café's Wi-Fi
         if ((synchronized(failures) { failures[from] } ?: 0) >= MAX_FAILURES) return
-        val reader = client.getInputStream().bufferedReader()
-        val requestLine = reader.readLine() ?: return
-        while (true) { val h = reader.readLine() ?: break; if (h.isEmpty()) break } // skip headers
+        val input = client.getInputStream()
+        // Bounded reads: a line over 4 KB, or more than 50 header lines, ends the connection.
+        val requestLine = boundedLine(input) ?: return
+        for (i in 0 until 50) { val h = boundedLine(input) ?: return; if (h.isEmpty()) break } // skip headers
         val path = requestLine.split(' ').getOrNull(1)?.substringBefore('?') ?: return
         val out = client.getOutputStream()
         fun send(status: String, type: String, body: String, extraHeaders: String = "") {
@@ -140,6 +141,18 @@ object CarDisplay {
                 synchronized(failures) { failures[from] = (failures[from] ?: 0) + 1 }
                 send("404 Not Found", "text/plain", "Not found")
             }
+        }
+    }
+
+    /** One request line, or null at the end of the stream or past [max] bytes. */
+    internal fun boundedLine(input: java.io.InputStream, max: Int = 4096): String? {
+        val buf = java.io.ByteArrayOutputStream()
+        while (true) {
+            val c = input.read()
+            if (c < 0) return if (buf.size() == 0) null else buf.toString()
+            if (c == '\n'.code) return buf.toString().trimEnd('\r')
+            if (buf.size() >= max) return null
+            buf.write(c)
         }
     }
 

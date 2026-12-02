@@ -2,6 +2,13 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 2.0.1 · Dec 1, 2026
+- Fixed: opening History at a marked moment landed one row off.
+- Fixed: a Bluetooth / Wi-Fi type filter picked on All or in History's filters stayed applied on Matches without showing.
+- Fixed: the driving view's "possible police vehicle" line now updates.
+- Fixed: phone hotspots with random addresses no longer get a made-up maker name.
+- Security: the car display limits how much a connecting device can send, and Search together uses a stronger key from the session code. Search together needs 2.0.1 or newer on every phone in the search.
+
 ## 2.0.0 · Dec 1, 2026
 - New look. Tabs across the bottom (Nearby, History, Map, Air, Settings), a big status card that reads at a glance (green all quiet, red police nearby, the alert's own colour for others), and simpler device rows: an icon, a plain name and one line with how far and when.
 - Themes (Settings > Appearance): Navy, Match wallpaper, Midnight (pure black for night driving), Daylight (readable in sun), High contrast, and Auto day / night by sunrise and sunset. Alert colours stay the same in every theme.

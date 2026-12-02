@@ -20,6 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,6 +45,7 @@ fun DriveScreen(
     onStop: () -> Unit,
 ) {
     val lead = AlertHeadline.lead(active)
+    val cars by PoliceCars.groups.collectAsStateWithLifecycle()
     val x = SirenTheme.colors
     val emergency = AlertHeadline.isEmergency(lead?.signature?.category)
     val bg = when {
@@ -80,7 +83,7 @@ fun DriveScreen(
                         "${rowTitle(lead, null)} · ${if (lead.source == Source.RF) lead.id else distanceText(lead)}",
                         fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
-                    PoliceCars.groups.value.firstOrNull()?.let { Text("Possible police vehicle beside you", fontSize = 20.sp, color = fg.copy(alpha = 0.9f)) }
+                    cars.firstOrNull()?.let { Text("Possible police vehicle beside you", fontSize = 20.sp, color = fg.copy(alpha = 0.9f)) }
                 } else Text(
                     if (status.running) "Listening · $nearby devices around you" else "Press Start to listen",
                     fontSize = 22.sp, color = x.quietText,

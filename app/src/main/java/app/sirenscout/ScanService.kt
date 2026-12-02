@@ -515,7 +515,7 @@ class ScanService : Service() {
                     val btClass = IntentCompat.getParcelableExtra(
                         intent, BluetoothDevice.EXTRA_CLASS, BluetoothClass::class.java
                     ) ?: runCatching { device.bluetoothClass }.getOrNull()
-                    sighting(Source.BT_CLASSIC, device.address, name, rssi) { DeviceGuesser.classic(device.address, btClass) }
+                    sighting(Source.BT_CLASSIC, device.address, name, rssi) { DeviceGuesser.classic(device.address, btClass, name) }
                 }
                 WifiManager.SCAN_RESULTS_AVAILABLE_ACTION -> onWifiResults()
             }

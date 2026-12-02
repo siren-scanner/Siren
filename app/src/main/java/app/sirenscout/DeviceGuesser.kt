@@ -46,13 +46,19 @@ object DeviceGuesser {
             kind = manufacturerKind(id, data.valueAt(0))
             // iBeacons carry Apple's company ID whoever made them, so it says nothing about the maker.
             if (kind != "iBeacon") vendor = companies[id]
+            // Company IDs some makers use without having them assigned.
+            if (vendor == null && kind == null) UNOFFICIAL_MAKERS[id]?.let { (v, k) -> vendor = v; kind = k }
         }
+        // Makers' own (128-bit) services, recognised from what Siren has heard.
+        val full = (record?.serviceUuids.orEmpty() + record?.serviceData?.keys.orEmpty()).map { it.uuid.toString().lowercase() }
+        for (u in full) KNOWN_SERVICES[u]?.let { (v, k) -> if (vendor == null) vendor = v; if (kind == null) kind = k }
         val uuids = (record?.serviceUuids.orEmpty() + record?.serviceData?.keys.orEmpty()).mapNotNull(::uuid16)
         for (u in uuids) {
             if (kind == null) kind = SERVICE_KINDS[u]
             if (vendor == null) vendor = memberUuids[u]
         }
         if (kind == null) kind = record?.bytes?.let(::appearanceKind)
+        if (kind == null) nameKind(record?.deviceName)?.let { (v, k) -> if (vendor == null) vendor = v; kind = k }
         if (vendor?.startsWith("Meta") == true && isQuest(record?.deviceName)) kind = "Quest VR headset"
         // Phones and watches use random addresses; their first bytes say nothing about the maker.
         if (vendor == null && Build.VERSION.SDK_INT >= 35 && r.device.addressType == BluetoothDevice.ADDRESS_TYPE_PUBLIC) {
@@ -84,8 +90,32 @@ object DeviceGuesser {
     }
 
     /** Classic Bluetooth addresses are always the manufacturer-assigned (public) ones. */
-    fun classic(address: String, btClass: BluetoothClass?): String? =
-        join(ouiVendor(address), btClass?.let(::classKind))
+    fun classic(address: String, btClass: BluetoothClass?, name: String? = null): String? {
+        val (nameVendor, nameKind) = nameKind(name) ?: (null to null)
+        return join(ouiVendor(address) ?: nameVendor, btClass?.let(::classKind) ?: nameKind)
+    }
+
+    /**
+     * What a Bluetooth name says, for gear that names itself by model (from Siren's own logs):
+     * vendor (or null) to kind, or null.
+     */
+    internal fun nameKind(name: String?): Pair<String?, String>? {
+        val n = name?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return BT_NAME_KINDS.firstOrNull { it.first.containsMatchIn(n) }?.second
+    }
+
+    private val BT_NAME_KINDS: List<Pair<Regex, Pair<String?, String>>> = listOf(
+        "^(govee|gbk)_h" to ("Govee" to "smart light or sensor"),
+        "^dreo" to ("Dreo" to "fan, heater or air purifier"),
+        "^(ph\\.?\\d+|phase ?\\d+)([-_ ]?(nb|sb|eb|wb))?$" to (null to "crosswalk button (accessible pedestrian signal)"),
+        "^myq-" to ("Chamberlain" to "myQ garage door opener"),
+        "^square reader" to ("Square" to "card reader"),
+        "^lciremote" to ("Lippert" to "RV controls (OneControl)"),
+        "^solartraffic" to (null to "solar traffic sign or speed trailer"),
+        "^(ble_)?(garmin|dēzl|dezl)" to ("Garmin" to "GPS navigator"),
+        "^(ixc|redline|max ?360|max ?3)\\b" to ("Escort" to "radar detector"),
+        "^meshcore-" to (null to "DIY radio or gadget (MeshCore)"),
+    ).map { (p, v) -> Regex(p, RegexOption.IGNORE_CASE) to v }
 
     fun wifi(bssid: String, ssid: String?, wps: Wps? = null): String? {
         val first = bssid.take(2).toIntOrNull(16) ?: return null
@@ -196,7 +226,44 @@ object DeviceGuesser {
 
     private const val BASE_UUID_LSB = -0x7fffff7fa064cb05L // 8000-00805F9B34FB
 
+    /**
+     * Devices recognised by their makers' own services or unassigned company IDs, worked out from the
+     * names they broadcast alongside them (from Siren's own logs; these UUIDs aren't published).
+     * vendor (null when unknown) to what it is.
+     */
+    internal val KNOWN_SERVICES: Map<String, Pair<String?, String>> = mapOf(
+        "60054001-f97c-c5a3-9941-1c799c307ddf" to (null to "crosswalk button (accessible pedestrian signal)"),
+        "5ee1b93c-3df6-11e4-9d9f-164230d1df67" to (null to "crosswalk button (accessible pedestrian signal)"),
+        "5052494d-2dab-0341-6972-6f6861424c45" to (null to "headphones or speaker"),
+        "3e1d50cd-7e3e-427d-8e1c-b78aa87fe624" to (null to "Windows PC"),
+        "c5b2544e-7597-49b2-90e2-49eac275deed" to ("Vivint" to "security sensor"),
+        "0939eb10-d9a5-411d-8ec0-eeb89af1e418" to ("Vivint" to "security hub or doorbell"),
+        "26d91a37-c279-4d0f-96a1-532ce41ce0f6" to ("Chamberlain" to "myQ garage door opener"),
+        "1581ee61-0815-4b7c-b117-bed8758fee7c" to ("Square" to "card reader"),
+        "00000000-0200-a58e-e411-afe28044e62c" to ("Lippert" to "RV controls (OneControl)"),
+        "b5e22de9-31ee-42ab-be6a-9be0837aa344" to ("Escort" to "radar detector"),
+        "802a0000-4ef4-4e59-b573-2bed4a4ac159" to ("Epson" to "printer"),
+        "c74edd21-763c-4e54-85a8-43bb75035d75" to ("iRobot" to "robot vacuum"),
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e" to (null to "DIY radio or gadget (Nordic UART)"),
+    )
+
+    internal val UNOFFICIAL_MAKERS: Map<Int, Pair<String?, String>> = mapOf(
+        0x8801 to ("Govee" to "smart light or sensor"), 0x8802 to ("Govee" to "smart light or sensor"),
+        0x8803 to ("Govee" to "smart light or sensor"), 0x8842 to ("Govee" to "smart light or sensor"),
+        0x8843 to ("Govee" to "smart light or sensor"),
+        0x4648 to ("Dreo" to "fan, heater or air purifier"),
+        0xFFFF to (null to "Bluetooth gadget (generic chip)"),
+    )
+
     private val SERVICE_KINDS = mapOf(
+        0x184E to "earbuds or speaker (LE Audio)", 0x184F to "earbuds or speaker (LE Audio)",
+        0x1844 to "earbuds or speaker (LE Audio)", 0x184D to "earbuds or speaker (LE Audio)",
+        0x1853 to "earbuds or speaker (LE Audio)",
+        0x1828 to "smart-home mesh device (lights, plugs)", 0x1827 to "smart-home mesh device (lights, plugs)",
+        0x252A to "Ubiquiti network equipment",
+        0x5348 to "Dreo fan, heater or air purifier",
+        0xFFF0 to "Bluetooth gadget (generic chip)", 0xFFE0 to "Bluetooth gadget (generic chip)",
+        0xFFB0 to "Bluetooth gadget (generic chip)", 0xFFC0 to "Bluetooth gadget (generic chip)",
         0x180D to "heart-rate sensor",
         0x1812 to "keyboard / mouse / remote",
         0x1816 to "bike sensor",
@@ -247,6 +314,11 @@ object DeviceGuesser {
         "iPhone|iPad" to "Apple hotspot",
         "^(AndroidAP|Galaxy|Pixel|moto|OnePlus)" to "phone hotspot",
         "^(MyFord|SYNC|FordPass)" to "Ford car hotspot",
+        // GM's OnStar and Stellantis' Uconnect car Wi-Fi (also in police Tahoes, Chargers and Durangos).
+        "^My(Chevrolet|GMC|Buick|Cadillac)\\b" to "GM car hotspot",
+        "^Uconnect" to "Dodge / Jeep / Chrysler car hotspot",
+        "^Motive" to "commercial truck tracker (ELD)",
+        "^setup[-_ ]?[0-9a-f]{2,}" to "device setup network",
         "^(Tesla|Chevrolet|Chevy|GMC|Buick|Cadillac|Toyota|Honda|Hyundai|Kia|Nissan|Jeep|Dodge|Chrysler|Subaru|Mazda|VW|Audi|BMW|Mercedes)\\b" to "car hotspot",
         "^(xfinitywifi|XFINITY|CableWiFi|optimumwifi|attwifi|Spectrum ?WiFi)$" to "public hotspot",
         "^(Roku|Chromecast|FireTV|AFTV)" to "streaming device",

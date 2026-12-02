@@ -44,4 +44,27 @@ class UnknownNamesTest {
         assertEquals("Bluetooth device (no name)", unidentifiedTitle(d(Source.BT_CLASSIC, null)))
         assertEquals("Bluetooth LE device", d(Source.BLE, null).title)
     }
+
+    @Test
+    fun `devices recognised from Siren's logs`() {
+        assertEquals("crosswalk button (accessible pedestrian signal)", DeviceGuesser.KNOWN_SERVICES["60054001-f97c-c5a3-9941-1c799c307ddf"]?.second)
+        assertEquals("Chamberlain" to "myQ garage door opener", DeviceGuesser.KNOWN_SERVICES["26d91a37-c279-4d0f-96a1-532ce41ce0f6"])
+        assertEquals("Govee", DeviceGuesser.UNOFFICIAL_MAKERS[0x8843]?.first)
+        assertEquals("Crosswalk button (accessible pedestrian signal)", guessTitle("crosswalk button (accessible pedestrian signal)"))
+        assertEquals("Myq garage door opener (Chamberlain)".lowercase(), guessTitle("Chamberlain · myQ garage door opener").lowercase())
+        fun d(guess: String) = Detection(Source.BLE, "4A:00:00:00:00:01", null, -70, null, 0, 0, 1, 0, -70, null, null, guess = guess)
+        assertEquals(true, Everyday.isEveryday(d("Govee · smart light or sensor")))
+        assertEquals(true, Everyday.isEveryday(d("crosswalk button (accessible pedestrian signal)")))
+    }
+
+    @Test
+    fun `names that say what they are`() {
+        assertEquals("crosswalk button (accessible pedestrian signal)", DeviceGuesser.nameKind("PH2-NB")?.second)
+        assertEquals("crosswalk button (accessible pedestrian signal)", DeviceGuesser.nameKind("Phase4")?.second)
+        assertEquals(null, DeviceGuesser.nameKind("Phil's iPhone"))
+        assertEquals("Govee", DeviceGuesser.nameKind("Govee_H6159_1A2B")?.first)
+        assertEquals("solar traffic sign or speed trailer", DeviceGuesser.nameKind("SolarTraffic-0042")?.second)
+        assertEquals("Escort" to "radar detector", DeviceGuesser.nameKind("Redline 360c"))
+        assertEquals("GM car hotspot", DeviceGuesser.wifi("00:00:00:00:00:01".replace("00:00:00", "4a:00:00"), "MyChevrolet 1A2B")?.substringAfter(" · "))
+    }
 }

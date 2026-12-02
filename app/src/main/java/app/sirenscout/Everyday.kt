@@ -16,6 +16,9 @@ object Everyday {
         "security camera", "wi-fi direct", "beacon", "ibeacon", "tag", "keyring", "airtag / find my",
         "smarttag tracker", "tracker", "phone hotspot", "apple hotspot", "car stereo", "hands-free",
         "audio device", "wearable", "health device", "vr headset",
+        // Recognised from Siren's own logs (DeviceGuesser.KNOWN_SERVICES / UNOFFICIAL_MAKERS).
+        "crosswalk button", "smart light", "air purifier", "garage door", "card reader", "radar detector", "robot vacuum",
+        "rv controls", "smart-home", "generic chip", "security sensor", "security hub", "network equipment", "diy radio", "gps navigator", "device setup network",
     )
 
     /** Makers whose Wi-Fi gear in the wild is overwhelmingly home routers, TVs and gadgets. */

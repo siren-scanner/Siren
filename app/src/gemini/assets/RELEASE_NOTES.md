@@ -10,6 +10,7 @@ Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano
 - History: one search box and a Filters button; filters in use show as chips you can tap to remove.
 - Settings: 9 sections with icons instead of 15.
 - Fewer "Unknown device" rows: hidden Wi-Fi networks are called that, with the maker and model when the network says (most routers, Roku sticks and printers do, even when hidden) or when it can be worked out from the router's address; silent Bluetooth devices are called "Bluetooth LE device". Maker lists updated (140 network makers, 22 Bluetooth companies).
+- More devices recognised, from Siren's own logs: crosswalk buttons, Govee lights and sensors, Dreo fans and heaters, myQ garage openers, Square card readers, Escort radar detectors, Vivint security gear, RV controls, Roombas, LE Audio earbuds, smart-home mesh devices and cheap gadgets; GM (OnStar) and Dodge / Jeep / Chrysler (Uconnect) car Wi-Fi, solar traffic signs / speed trailers and device setup networks.
 
 ## 1.1.32 · Dec 1, 2026
 - Picking your car for "Start scanning when my car connects" (Settings > Scanning) is now a drop-down instead of a long list of every paired Bluetooth device. You can still pick more than one.

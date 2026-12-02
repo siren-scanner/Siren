@@ -724,3 +724,9 @@ FC22	InPlay
 FC21	Plejd
 FC20	PreStartGo
 FC1F	Eight Sleep
+FC1E	Atomis
+FC1D	BKS
+FC1C	DS TAGS Group
+FC1B	InVue Security Products
+FC1A	Hitachi Industrial Equipment Systems
+FC19	Shenzhen Deltron Intelligent Innovation Technology

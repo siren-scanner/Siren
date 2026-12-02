@@ -459,11 +459,14 @@ class ScanService : Service() {
             val bssid = r.BSSID ?: continue
             WifiBands.record(bssid, r.frequency)
             var drone = false
+            var wps: Wps? = null
             if (Build.VERSION.SDK_INT >= 30) {
                 // Drones can also send Remote ID inside Wi-Fi beacons, as a vendor-specific element.
                 for (e in r.informationElements) {
                     if (e.id != 221) continue
                     val bytes = ByteArray(e.bytes.remaining()).also { e.bytes.duplicate().get(it) }
+                    // Who made it and which model (WPS), often there even for hidden networks.
+                    if (wps == null) wps = Wps.parse(bytes)
                     if (RemoteId.fromWifiElement(bytes) == null) continue
                     drone = true
                     onRemoteId(bssid, r.level) { RemoteId.fromWifiElement(bytes, it) }
@@ -475,7 +478,7 @@ class ScanService : Service() {
             val twin = flaggedTwins[bssid]?.takeIf { now - it.second < TWIN_MEMORY_MS }?.first
             sighting(Source.WIFI, bssid, ssid, r.level, forced = twin?.let { EvilTwin.SIGNATURE to it }) {
                 if (drone) RemoteId.LABEL
-                else DeviceGuesser.wifi(bssid, ssid).let { g -> JokeNames.label(ssid, g) ?: g }
+                else DeviceGuesser.wifi(bssid, ssid, wps).let { g -> JokeNames.label(ssid, g) ?: g }
             }
         }
         Detections.setStatus { it.copy(wifi = "${fresh.size} networks in range · every ${wifiEverySeconds}s") }

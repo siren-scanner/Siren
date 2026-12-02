@@ -87,13 +87,26 @@ object DeviceGuesser {
     fun classic(address: String, btClass: BluetoothClass?): String? =
         join(ouiVendor(address), btClass?.let(::classKind))
 
-    fun wifi(bssid: String, ssid: String?): String? {
+    fun wifi(bssid: String, ssid: String?, wps: Wps? = null): String? {
         val first = bssid.take(2).toIntOrNull(16) ?: return null
-        // Locally administered BSSIDs are made up by the access point, so skip the vendor lookup.
-        val vendor = if (first and 0x02 == 0) ouiVendor(bssid) else null
+        // Locally administered BSSIDs are made up by the access point. Routers usually make their
+        // extra networks by setting that bit on their own address, so with it cleared the maker shows.
+        val vendor = wps?.manufacturer?.let(::tidyMaker)
+            ?: if (first and 0x02 == 0) ouiVendor(bssid) else ouiVendor(realAddress(bssid))
         val kind = ssid?.let { s -> SSID_KINDS.firstOrNull { it.first.containsMatchIn(s) }?.second }
+            ?: wps?.modelText?.let { m -> if (ssid == null) "$m (hidden network)" else m }
+            ?: if (ssid == null) "hidden Wi-Fi network" else null
         return join(vendor, kind)
     }
+
+    /** The address with the "locally administered" bit cleared: an access point's real one, usually. */
+    internal fun realAddress(bssid: String): String {
+        val first = bssid.take(2).toIntOrNull(16) ?: return bssid
+        return "%02x".format(first and 0x02.inv()) + bssid.drop(2)
+    }
+
+    /** "Roku, Inc." -> "Roku"; WPS makers are typed in by the vendor. */
+    internal fun tidyMaker(m: String) = m.replace(Regex("[ ,]*\\b(inc|llc|ltd|co|corp|corporation|gmbh|technologies)\\b\\.?$", RegexOption.IGNORE_CASE), "").trim().ifEmpty { m }
 
     /** Registered owner of a MAC address's first three bytes, if known. */
     fun companyName(id: Int): String? = companies[id]

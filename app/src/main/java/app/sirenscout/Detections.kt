@@ -58,7 +58,7 @@ data class Detection(
         }
 
     /** Shown in lists: the signature, the broadcast name, or failing those a marked guess. */
-    val title get() = signature?.label ?: if (isTesla) TeslaKey.LABEL else name ?: guess?.let(::markGuess) ?: "Unknown device"
+    val title get() = signature?.label ?: if (isTesla) TeslaKey.LABEL else name ?: guess?.let(::markGuess) ?: unidentifiedTitle(this)
 
     /** The guess as a secondary line, when it isn't already the title. */
     val guessLine get() = guess?.takeIf { (signature != null || name != null) && !isTesla }?.let(::markGuess)

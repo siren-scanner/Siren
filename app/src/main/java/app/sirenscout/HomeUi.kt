@@ -274,9 +274,37 @@ internal fun rowTitle(d: Detection, ai: AiGuess?): String = when {
     d.signature != null -> d.signature.label.substringBefore(" (").substringBefore(" / ")
     d.isTesla -> TeslaKey.LABEL
     d.name != null -> d.name
-    ai != null && ai.category != "unknown" -> ai.label
-    d.guess != null -> d.guess.substringBefore(" (").let { g -> g.substringAfter(" · ", g) }.replaceFirstChar(Char::uppercase)
-    else -> "Unknown device"
+    // What Siren itself knows (a kind of device, like "hidden Wi-Fi network") beats the AI's guess;
+    // the AI's guess beats a bare maker name.
+    d.guess != null && guessHasKind(d.guess) -> guessTitle(d.guess)
+    ai != null && ai.category != "unknown" && !ai.label.contains("unknown", ignoreCase = true) -> ai.label
+    d.guess != null -> guessTitle(d.guess)
+    else -> unidentifiedTitle(d)
+}
+
+/** "Roku · hidden Wi-Fi network" -> "Hidden Wi-Fi network (Roku)"; a maker alone -> "Samsung device". */
+internal fun guessTitle(guess: String): String {
+    val g = guess.removeSuffix(" $GUESS_MARK").trim()
+    val vendor = g.substringBefore(" · ", "").ifEmpty { null }
+    val kind = g.substringAfter(" · ", "").ifEmpty { null }
+    return when {
+        vendor != null && kind != null -> "${capitalized(kind)} ($vendor)"
+        Regex("[a-z]").containsMatchIn(g.take(1)) -> capitalized(g) // a kind ("hidden Wi-Fi network")
+        else -> "${g.substringBefore(" (")} device"
+    }
+}
+
+/** "hidden Wi-Fi network" -> "Hidden Wi-Fi network", but "iPhone" stays "iPhone". */
+internal fun capitalized(s: String) = if (s.length > 1 && s[1].isUpperCase()) s else s.replaceFirstChar(Char::uppercase)
+
+internal fun guessHasKind(guess: String) = guess.contains(" · ") || guess.firstOrNull()?.isLowerCase() == true
+
+/** What to call something that says nothing about itself, by how it was heard. */
+internal fun unidentifiedTitle(d: Detection): String = when (d.source) {
+    Source.WIFI -> if (d.name == null) "Hidden Wi-Fi network" else "Wi-Fi network"
+    Source.BLE -> "Bluetooth LE device"
+    Source.BT_CLASSIC -> "Bluetooth device (no name)"
+    Source.RF -> "Radio signal"
 }
 
 /** "About 80 ft · 2 min ago", plus "with you 3 mi" when it's been following. */

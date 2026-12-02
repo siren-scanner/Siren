@@ -9,6 +9,7 @@ Newest first. Each release adds a "## <version> · <date>" section with "- " bul
 - Device details: what it is, how close and what it means first, the actions in one place, and the technical rows (address, signal, history) folded away.
 - History: one search box and a Filters button; filters in use show as chips you can tap to remove.
 - Settings: 9 sections with icons instead of 15.
+- Fewer "Unknown device" rows: hidden Wi-Fi networks are called that, with the maker and model when the network says (most routers, Roku sticks and printers do, even when hidden) or when it can be worked out from the router's address; silent Bluetooth devices are called "Bluetooth LE device". Maker lists updated (140 network makers, 22 Bluetooth companies).
 
 ## 1.1.32 · Dec 1, 2026
 - Picking your car for "Start scanning when my car connects" (Settings > Scanning) is now a drop-down instead of a long list of every paired Bluetooth device. You can still pick more than one.

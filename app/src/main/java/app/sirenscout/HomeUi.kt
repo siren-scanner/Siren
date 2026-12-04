@@ -229,7 +229,12 @@ internal fun statusChips(s: ScanStatus): List<String> = buildList {
     fun ok(v: String) = v.isNotBlank() && !v.contains("off", true) && !v.contains("idle", true) && !v.contains("fail", true)
     if (ok(s.ble)) add("Bluetooth on") else add("Bluetooth: ${s.ble}")
     if (ok(s.wifi)) add("Wi-Fi on") else add("Wi-Fi: ${s.wifi}")
-    if (ok(s.rf)) add("Radio on")
+    // "Radio on" only once the dongle is really running; say so while it's coming up or missing.
+    when {
+        s.rf.startsWith("watching") -> add("Radio on")
+        s.rf.startsWith("learning") -> add("Radio learning…")
+        s.rf.contains("retrying") || s.rf.startsWith("connecting") || s.rf.contains("not connected") -> add("Radio: waiting for dongle")
+    }
 }
 
 /** One device: an icon for its kind, a plain name and one line (how far, how long ago). */
@@ -311,10 +316,17 @@ internal fun unidentifiedTitle(d: Detection): String = when (d.source) {
 internal fun rowSubtitle(d: Detection, now: Long): String = listOfNotNull(
     // A match's own broadcast name tells similar gear apart ("Axon Signal" vs "Axon Body 3").
     d.name?.takeIf { d.signature != null && d.source != Source.RF },
-    if (d.source == Source.RF) d.name else distanceText(d).replaceFirstChar(Char::uppercase),
+    if (d.source == Source.RF) rfDetail(d) else distanceText(d).replaceFirstChar(Char::uppercase),
     friendlyAgo(now, d.lastSeen),
     d.withYou?.let { "with you ${formatWithYou(it)}" },
 ).joinToString(" · ")
+
+/** For radio rows: the sensor ID or the frequency and strength, not the name again. */
+internal fun rfDetail(d: Detection): String? = when {
+    d.id.startsWith("Tire sensor ") -> "ID " + d.id.removePrefix("Tire sensor ") + " · 315 MHz"
+    d.signature != null && d.name != null -> d.name // band hits: "801.2063 MHz · +36 dB"
+    else -> d.id // a watched frequency
+}
 
 internal fun friendlyAgo(now: Long, time: Long): String {
     val s = ((now - time) / 1000).coerceAtLeast(0)

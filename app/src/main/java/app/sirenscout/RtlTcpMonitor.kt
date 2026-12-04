@@ -42,6 +42,11 @@ class RtlTcpMonitor(
     private val tireSensors: Boolean = false,
     private val onTireFrame: (Tpms.Frame) -> Unit = {},
     /**
+     * True to save battery (on battery and parked): rest between sweeps and skip tire sensors,
+     * which parked cars around you rarely send anyway.
+     */
+    private val saving: () -> Boolean = { false },
+    /**
      * Before each connection attempt: (re)starts a local driver if needed and returns why it can't
      * run (shown as the status), else null. Lets a dongle that dropped out come back by itself.
      */
@@ -52,6 +57,8 @@ class RtlTcpMonitor(
     private val analyzer = BandAnalyzer(SAMPLE_RATE)
     /** Kept across reconnects, so a dropped connection doesn't restart learning. */
     private val bandFloors = bands.associate { it.id to ChannelFloors(bandThresholdDb) }
+    /** Sweeps done, also kept across reconnects (a replugged dongle goes straight back to watching). */
+    @Volatile private var sweepsDone = 0
 
     suspend fun run() = withContext(Dispatchers.IO) {
         if (freqsHz.isEmpty() && bands.isEmpty() && !tireSensors) {
@@ -106,7 +113,7 @@ class RtlTcpMonitor(
 
         val settle = ByteArray(SETTLE_BYTES)
         val measure = ByteArray(MEASURE_BYTES)
-        var sweeps = startSweeps
+        var sweeps = maxOf(startSweeps, sweepsDone)
         while (currentCoroutineContext().isActive) {
             var busiest = ""
             var busiestAbove = Double.NEGATIVE_INFINITY
@@ -140,8 +147,9 @@ class RtlTcpMonitor(
                     floors.update(analyzer.channelPowers(measure, center, band))?.let { onBandHit(band, it) }
                 }
             }
+            val save = saving()
             // Tire sensors send a short burst about once a minute while driving: listen a few seconds each round.
-            if (tireSensors) {
+            if (tireSensors && !save) {
                 command(CMD_FREQ, Tpms.TUNE_HZ.toInt())
                 input.readFully(settle)
                 var tail = ByteArray(0)
@@ -154,6 +162,13 @@ class RtlTcpMonitor(
                 }
             }
             sweeps++
+            sweepsDone = sweeps
+            if (save) {
+                // Rest, then drop whatever the receiver queued meanwhile: old samples from the last
+                // frequency must never be measured as the next one.
+                kotlinx.coroutines.delay(SAVING_REST_MS)
+                while (input.available() > 0) input.skip(input.available().toLong())
+            }
             val what = listOfNotNull(
                 freqsHz.size.takeIf { it > 0 }?.let { "$it freqs" },
                 bands.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.label },
@@ -214,6 +229,8 @@ class RtlTcpMonitor(
         private const val SETTLE_BYTES = 196_608 // ~96 ms of IQ data
         private const val MEASURE_BYTES = 131_072 // ~64 ms of IQ data
         private const val WARMUP_SWEEPS = 5
+        /** Rest between sweeps while saving battery: roughly halves the work, with alerts still within seconds. */
+        private const val SAVING_REST_MS = 4_000L
         /** Half a second of I/Q per decode, 6 per round: 3 s on 315 MHz each sweep. */
         private const val TIRE_CHUNK_BYTES = 1_024_000
         private const val TIRE_LISTEN_CHUNKS = 6

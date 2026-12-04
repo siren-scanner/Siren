@@ -553,6 +553,8 @@ class ScanService : Service() {
             bandThresholdDb = prefs.bandThresholdDb,
             tireSensors = prefs.tireSensors,
             onTireFrame = ::onTireFrame,
+            // On battery and parked for a couple of minutes: lighter radio sweeps (the dongle is a big draw).
+            saving = { !AutoTune.isCharging(this) && System.currentTimeMillis() - lastMovingAt > PARKED_FOR_SAVING_MS },
             // The built-in driver serves a plugged-in dongle on localhost (else the driver app does).
             // Checked before every connection, so a dongle that dropped out (a loose cable) comes back.
             beforeConnect = {
@@ -855,7 +857,11 @@ class ScanService : Service() {
         if (want != bleFast) bleRestart.trySend(Unit)
     }
 
+    /** Last time GPS said the phone was moving; starts "now" so a fresh scan begins at full speed. */
+    @Volatile private var lastMovingAt = System.currentTimeMillis()
+
     private val locationListener = LocationListener { loc ->
+        if (loc.hasSpeed() && loc.speed >= MOVING_MPS) lastMovingAt = System.currentTimeMillis()
         if (loc.hasSpeed()) {
             val now = loc.speed >= AutoTune.DRIVING_MPS
             if (now != driving) { driving = now; checkBleSpeed() }
@@ -1240,6 +1246,9 @@ class ScanService : Service() {
         private const val HOTSPOT_REALERT_MS = 30 * 60_000L
         /** Only places with at least this many stops in the period alert; quieter ones are just on the map. */
         private const val HOTSPOT_ALERT_MIN = 10
+        /** Faster than walking: counts as moving for the radio's battery saving. */
+        private const val MOVING_MPS = 2.5f
+        private const val PARKED_FOR_SAVING_MS = 2 * 60_000L
         private const val STILL_MPS = 0.8f
         private const val WALKING_MPS = 3f
         private const val PARKED_MS = 60_000L

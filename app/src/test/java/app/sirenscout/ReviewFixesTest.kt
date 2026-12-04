@@ -35,4 +35,20 @@ class ReviewFixesTest {
         assertEquals(32, key1.encoded.size)
         assertFalse(SearchTogether.keysFor("ABCD2345EG").first.contentEquals(sid1))
     }
+
+    @Test
+    fun `radio rows say what they are, not their name twice`() {
+        fun rf(id: String, name: String?, sig: Signature?) = Detection(Source.RF, id, name, -40, sig, 0, 0, 1, 0, -40, null, null)
+        assertEquals("ID 5eed0001 · 315 MHz", rfDetail(rf("Tire sensor 5eed0001", "Car tire sensor (315 MHz)", null)))
+        assertEquals("801.2063 MHz · +36 dB", rfDetail(rf("700 MHz public safety", "801.2063 MHz · +36 dB", Signatures.RF_CARRIER)))
+    }
+
+    @Test
+    fun `radio status chip follows the real radio state`() {
+        fun chips(rf: String) = statusChips(ScanStatus(running = true, ble = "scanning", wifi = "20 networks", rf = rf))
+        assertTrue("Radio on" in chips("watching 700 MHz public safety"))
+        assertTrue("Radio learning…" in chips("learning noise floor (x)…"))
+        assertTrue("Radio: waiting for dongle" in chips("dongle not connected - retrying"))
+        assertFalse(chips("off").any { it.startsWith("Radio") })
+    }
 }

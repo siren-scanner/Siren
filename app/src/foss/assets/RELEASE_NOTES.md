@@ -7,6 +7,7 @@ Newest first. Each release adds a "## <version> · <date>" section with "- " bul
 - The startup tour shows the 2.0 screens: the status card, the Nearby switch, the map, a device's details, Air and themes.
 - Fixed: two devices with the same kind (an Axon camera and an Axon Signal unit) looked identical; rows now show each device's own name.
 - Fixed: the map's alert bar used the long match name, and opening Map from the Air tab kept the Air heading with an empty list.
+- Radio receiver: the status card says "Radio: waiting for dongle" and "Radio learning…" until the radio is really running; a replugged dongle goes straight back to watching instead of learning again; on battery and parked it sweeps more lightly and skips tire sensors, saving battery; radio rows show the sensor ID or frequency instead of repeating their name.
 
 ## 2.0.1 · Dec 1, 2026
 - Fixed: opening History at a marked moment landed one row off.

@@ -292,30 +292,33 @@ private class TourCard(val title: String, val text: String, val image: Int?)
 fun TourScreen(onDone: () -> Unit) {
     val cards = listOf(
         TourCard(
-            "The main screen", "Press Start to scan. When something is detected, the big card turns red and says what it is and how close. " +
-                "Underneath: what Siren is scanning right now.", R.drawable.tour_main,
+            "The main screen", "Press Start to scan. When something is detected the big card turns red and says what it is and how close, " +
+                "with Details and Mute right there. When all is quiet it's green: tap it for what's being scanned, Mark this moment and Watch this place.",
+            R.drawable.tour_main,
         ),
         TourCard(
-            "Matches, All nearby, With me", "Matches: police gear, cameras and anything worth a look. All nearby: every device around. " +
+            "Matches, All, With me", "Matches: police gear, cameras and anything worth a look. All: every device around. " +
                 "With me: devices that have stayed with you for miles - a tracker on your car would show up here.", R.drawable.tour_tabs,
         ),
         TourCard(
-            "The map", "Map shows the map and list together - drag the handle between them. A red bar on the map shows alerts. " +
-                "Round buttons: the compass rose turns the map, the stacked diamonds open Layers, the brackets go full screen, the crosshair follows you.", R.drawable.tour_map,
+            "The map", "The Map tab shows the map and list together - drag the handle between them. A red bar on the map shows alerts. " +
+                "Left: search a place, show everything, report a camera, search together. Right: turn the map, layers (map style, heatmap, drives), " +
+                "full screen, follow you.", R.drawable.tour_map,
         ),
         TourCard(
-            "A device's details", "Tap any device for what it is, why Siren flagged it, a live signal meter and where it was. " +
-                "Beep as I get closer and Find its direction (turn with the phone on your chest) help you find it.", R.drawable.tour_details,
+            "A device's details", "Tap any device for what it is, how close, what it means and what you can do. " +
+                "Beep as I get closer and Find its direction help you find it; Technical details has the address, signal and history.", R.drawable.tour_details,
         ),
         TourCard(
-            "Mark and watch", "Mark this moment saves the time and place - History opens the log there later. " +
-                "Watch this place learns a spot (say a hotel room) and tells you what's new, gone or back.", R.drawable.tour_marks,
+            "Air", "Drones nearby from their Remote ID, and police helicopters and planes with how far and how high. " +
+                "Search & track flights follows any flight.", R.drawable.tour_air,
         ),
         TourCard(
-            "Layers", "Pick the map (vector for sharp street names), a heatmap of where police gear showed up before, and your recorded drives.", R.drawable.tour_layers,
+            "Make it yours", "Settings > Appearance: Navy, Match wallpaper, Midnight for night driving, Daylight for bright sun, High contrast, " +
+                "or Auto day / night. Turn the phone sideways while scanning for the big driving view.", R.drawable.tour_themes,
         ),
         TourCard(
-            "And more", "Search together with friends, Report camera for cameras missing from the map, a car display, and an optional radio dongle. " +
+            "And more", "History with search and filters, Search together with friends, a car display, and an optional radio dongle (Settings > Aircraft, drones & radio has a setup guide). " +
                 "The full manual is in Settings > Data, AI & help, and this tour is there too.", null,
         ),
     )

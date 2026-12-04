@@ -196,7 +196,7 @@ fun StatusCard(
                     else AlertHeadline.title(active).orEmpty(),
                     style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = fg,
                 )
-                Text("${lead.signature?.label ?: lead.title} · ${if (lead.source == Source.RF) lead.id else distanceText(lead)}",
+                Text("${rowTitle(lead, null)}${lead.name?.takeIf { lead.source != Source.RF }?.let { " ($it)" }.orEmpty()} · ${if (lead.source == Source.RF) lead.id else distanceText(lead)}",
                     style = MaterialTheme.typography.bodyMedium, color = fg.copy(alpha = 0.9f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -309,6 +309,8 @@ internal fun unidentifiedTitle(d: Detection): String = when (d.source) {
 
 /** "About 80 ft · 2 min ago", plus "with you 3 mi" when it's been following. */
 internal fun rowSubtitle(d: Detection, now: Long): String = listOfNotNull(
+    // A match's own broadcast name tells similar gear apart ("Axon Signal" vs "Axon Body 3").
+    d.name?.takeIf { d.signature != null && d.source != Source.RF },
     if (d.source == Source.RF) d.name else distanceText(d).replaceFirstChar(Char::uppercase),
     friendlyAgo(now, d.lastSeen),
     d.withYou?.let { "with you ${formatWithYou(it)}" },

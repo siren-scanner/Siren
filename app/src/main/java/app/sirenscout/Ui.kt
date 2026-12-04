@@ -438,7 +438,8 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                 when (picked) {
                     HomeSection.NEARBY -> { showMap = false; if (tab == Tab.HISTORY || tab == Tab.AIR) tab = Tab.MATCHES }
                     HomeSection.HISTORY -> { showMap = false; tab = Tab.HISTORY }
-                    HomeSection.MAP -> showMap = true
+                    // The map shows what's nearby (or History's pins); Air has its own aircraft on it.
+                    HomeSection.MAP -> { showMap = true; if (tab == Tab.AIR) tab = Tab.MATCHES }
                     HomeSection.AIR -> { showMap = false; tab = Tab.AIR }
                     HomeSection.SETTINGS -> showSettings = true
                 }

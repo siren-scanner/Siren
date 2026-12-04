@@ -739,6 +739,11 @@ private fun OsmMap(ui: MapUi, layers: MapLayers, onAirDetails: (AirContact) -> U
                 me.enableMyLocation()
                 me.enableFollowLocation()
             }
+            // Demo data sits in a made-up place: start there, not at 0, 0 in the ocean.
+            if (DemoMode.active && MapState.center == null) {
+                controller.setZoom(16.5)
+                controller.setCenter(org.osmdroid.util.GeoPoint(DemoMode.LAT, DemoMode.LON))
+            }
             // Pick up where the other map left off (full screen and back show the same place).
             MapState.center?.let { c ->
                 controller.setZoom(MapState.zoom)
@@ -1645,7 +1650,7 @@ private fun AlertBar(alerts: List<Detection>, modifier: Modifier, onTap: (Detect
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "\u26A0 ${strongest.signature?.label ?: strongest.title}" +
+                "\u26A0 ${rowTitle(strongest, null)}" +
                     (if (strongest.source != Source.RF) " \u00B7 ${away(distanceText(strongest))}" else "") +
                     (if (alerts.size > 1) " (+${alerts.size - 1} more)" else ""),
                 color = Color.White, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1,

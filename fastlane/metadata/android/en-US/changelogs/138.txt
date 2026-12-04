@@ -1,1 +1,1 @@
-Radio receiver setup guide with diagrams: connecting an RTL-SDR dongle, antenna length and position for police radios and tire sensors, settings and troubleshooting.
+Radio receiver setup guide with diagrams. Radio status is clearer, a replugged dongle resumes at once, lighter sweeps when parked on battery. New startup tour. Heading-up map no longer spins when you stop. Fixes to row names and the map alert bar.

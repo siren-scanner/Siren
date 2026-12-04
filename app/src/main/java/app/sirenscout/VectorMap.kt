@@ -374,6 +374,22 @@ private class VectorHolder(private val context: android.content.Context, private
         gpsStarted = false
     }
 
+    /** Direction from the last fix taken while really moving. */
+    private var lastGoodBearing: Float? = null
+
+    /**
+     * Heading-up follows each fix's bearing, but when stopped or crawling GPS bearing is random noise
+     * and the map spun around at red lights. Below walking-ish speed, keep the last real heading.
+     */
+    private fun steadyHeading(loc: Location): Location {
+        if (loc.hasBearing() && loc.hasSpeed() && loc.speed >= 2.5f) {
+            lastGoodBearing = loc.bearing
+            return loc
+        }
+        val keep = lastGoodBearing ?: return Location(loc).apply { removeBearing() }
+        return Location(loc).apply { bearing = keep }
+    }
+
     private fun onFix(loc: Location) {
         val prev = gpsFix
         // A network fix never replaces a GPS fix from the last 10 seconds.
@@ -381,7 +397,7 @@ private class VectorHolder(private val context: android.content.Context, private
             loc.time - prev.time < 10_000
         ) return
         gpsFix = loc
-        if (locationOn) map?.locationComponent?.forceLocationUpdate(loc)
+        if (locationOn) map?.locationComponent?.forceLocationUpdate(steadyHeading(loc))
         // The first real position: go there at street level (the map may still show the placeholder).
         if (!realView) {
             realView = true

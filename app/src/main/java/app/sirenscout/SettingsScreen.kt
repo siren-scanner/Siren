@@ -380,7 +380,11 @@ private fun RadioSettings() {
     var bandNpspac by remember { mutableStateOf(prefs.bandNpspac) }
     var band800 by remember { mutableStateOf(prefs.band800Shared) }
     var bandThreshold by remember { mutableFloatStateOf(prefs.bandThresholdDb) }
-
+    var guide by remember { mutableStateOf(false) }
+    if (guide) SdrGuideDialog(onClose = { guide = false })
+    androidx.compose.material3.Button(onClick = { guide = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Setup guide: antenna and dongle, with diagrams")
+    }
     RfBetaNote()
     SettingRow(
         "RF monitoring (RTL-SDR)",

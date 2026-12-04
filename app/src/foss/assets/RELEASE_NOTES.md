@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 2.0.2 · Dec 4, 2026
+- Radio receiver setup guide (Settings > Aircraft, drones & radio > Setup guide): how to connect an RTL-SDR dongle, the antenna length for police radios (8.8 cm arms) and tire sensors (22.6 cm), which way up, where to put it in the car, the settings to use and what to do if something's wrong, with diagrams.
+
 ## 2.0.1 · Dec 1, 2026
 - Fixed: opening History at a marked moment landed one row off.
 - Fixed: a Bluetooth / Wi-Fi type filter picked on All or in History's filters stayed applied on Matches without showing.

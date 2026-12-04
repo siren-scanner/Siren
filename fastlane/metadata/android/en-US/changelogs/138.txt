@@ -1,0 +1,1 @@
+Radio receiver setup guide with diagrams: connecting an RTL-SDR dongle, antenna length and position for police radios and tire sensors, settings and troubleshooting.

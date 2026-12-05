@@ -165,7 +165,7 @@ fun AskSirenDialog(onClose: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Quick questions about Siren, answered by the AI on this phone.", style = MaterialTheme.typography.bodySmall, color = Muted)
-                OutlinedTextField(question, { question = it }, label = { Text("e.g. Why no tire sensors?") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(question, { question = it }, label = { Text("e.g. What does handset mean?") }, modifier = Modifier.fillMaxWidth())
                 Button(enabled = question.isNotBlank() && !busy, onClick = {
                     busy = true
                     answer = null
@@ -187,9 +187,15 @@ fun AskSirenDialog(onClose: () -> Unit) {
 }
 
 private fun askPrompt(context: Context, question: String) = """
-You answer questions about the Android app Siren. Use only the facts below. If they don't cover the
-question, say you don't know and suggest Settings > Help & diagnostics > Send a problem report.
-Answer in 2 to 5 short plain sentences, no markdown.
+You are Siren's built-in helper, running on the phone. You can help with:
+- what an alert or a device in the list means, and how worried to be
+- setting up the radio dongle and antenna, and tire sensors
+- which setting to change for a problem (false alerts, battery, sounds)
+- reading the phone's current radio state below
+- when to send a problem report to the developer
+If asked what you can help with, list those briefly with an example question.
+Answer from the facts and the phone's state below; if they don't cover it, say so and suggest
+Settings > Help & diagnostics > Send problem report. 2 to 5 short plain sentences, no markdown.
 
 Facts:
 $SIREN_FACTS
@@ -197,9 +203,24 @@ $SIREN_FACTS
 This phone right now:
 ${RadioCheck.text(RadioStats.snapshot(), radioCheckSettings(context))}
 Checks: ${radioFindings(context).joinToString("; ") { it.title }.ifEmpty { "none" }}
+Nearby matches now: ${currentMatches()}
 
 Question: ${question.take(300)}
 """.trimIndent()
+
+/** What's in Matches right now, by kind only (no device IDs or places), for the helper's context. */
+private fun currentMatches(): String {
+    val now = System.currentTimeMillis()
+    return Detections.items.value.values
+        .filter { it.signature != null && now - it.lastSeen < 10 * 60_000 }
+        .sortedByDescending { it.lastSeen }
+        .take(8)
+        .joinToString("; ") { d ->
+            "${d.signature!!.label} (${d.signature.confidence.name.lowercase()} confidence, ${(now - d.lastSeen) / 60_000} min ago" +
+                (if (d.source == Source.RF) ", ${d.name.orEmpty()}" else "") + ")"
+        }
+        .ifEmpty { "none" }
+}
 
 private const val SIREN_FACTS = """
 - Siren listens for police and emergency gear by Bluetooth and Wi-Fi (body cameras like Axon and Motorola/WatchGuard, in-car routers like Cradlepoint, radios), plate-reader cameras like Flock, drones' Remote ID and aircraft. It doesn't decode or play any radio audio.

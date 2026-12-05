@@ -552,6 +552,7 @@ class ScanService : Service() {
             },
             bands = prefs.bands(),
             bandThresholdDb = prefs.bandThresholdDb,
+            bandThresholdNow = { prefs.bandThresholdDb },
             tireSensors = prefs.tireSensors,
             onTireFrame = ::onTireFrame,
             // On battery and parked for a couple of minutes: lighter radio sweeps (the dongle is a big draw).

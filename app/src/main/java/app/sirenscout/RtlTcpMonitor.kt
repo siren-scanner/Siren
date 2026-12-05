@@ -37,6 +37,8 @@ class RtlTcpMonitor(
     /** Radio bands to sweep for nearby transmitters, between rounds of [freqsHz]. */
     private val bands: List<RadioBand> = emptyList(),
     private val bandThresholdDb: Float = 15f,
+    /** The alert line now (read every sweep, so changing the setting applies at once). */
+    private val bandThresholdNow: () -> Float = { bandThresholdDb },
     private val onBandHit: (RadioBand, ChannelFloors.Hit) -> Unit = { _, _ -> },
     /** Listen for tire-pressure sensors on 315 MHz between sweeps. */
     private val tireSensors: Boolean = false,
@@ -144,6 +146,8 @@ class RtlTcpMonitor(
             }
             // Band watch: step across each band, looking for a channel that suddenly lights up.
             val hits = ArrayList<Pair<RadioBand, ChannelFloors.Hit>>()
+            val line = bandThresholdNow()
+            bandFloors.values.forEach { it.thresholdDb = line }
             for (band in bands) {
                 val floors = bandFloors.getValue(band.id)
                 for (center in analyzer.steps(band)) {
@@ -153,7 +157,7 @@ class RtlTcpMonitor(
                     floors.update(analyzer.channelPowers(measure, center, band))?.let { hits += band to it }
                 }
             }
-            if (isInterference(hits.map { it.second }, bandThresholdDb)) RadioStats.interferenceSweeps.incrementAndGet()
+            if (isInterference(hits.map { it.second }, line)) RadioStats.interferenceSweeps.incrementAndGet()
             else hits.forEach { (band, hit) -> RadioStats.bandHits.incrementAndGet(); onBandHit(band, hit) }
             val save = saving()
             // Tire sensors send a short burst about once a minute while driving: listen a few seconds each round.

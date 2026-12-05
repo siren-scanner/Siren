@@ -386,7 +386,8 @@ private fun RadioSettings() {
         Text("Setup guide: antenna and dongle, with diagrams")
     }
     var checkup by remember { mutableStateOf(false) }
-    if (checkup) RadioCheckDialog(onClose = { checkup = false })
+    // Closing the check-up re-reads the alert line, which its Apply button may have changed.
+    if (checkup) RadioCheckDialog(onClose = { checkup = false; bandThreshold = prefs.bandThresholdDb })
     androidx.compose.material3.OutlinedButton(onClick = { checkup = true }, modifier = Modifier.fillMaxWidth()) {
         Text("Radio check-up: is it working, what to change")
     }

@@ -194,7 +194,8 @@ class BandAnalyzer(private val sampleRate: Int, private val fftSize: Int = 1024)
  * that drops quickly and rises slowly ignores transmitters that are always on.
  */
 class ChannelFloors(
-    private val thresholdDb: Float,
+    /** Settable, so a changed alert line applies without restarting the radio. */
+    var thresholdDb: Float,
     private val warmupSweeps: Int = 3,
     /** Sweeps in a row a channel may stay lit before it counts as always on (a fixed transmitter or interference). */
     private val steadySweeps: Int = STEADY_SWEEPS,

@@ -86,6 +86,7 @@ fun RadioCheckDialog(onClose: () -> Unit) {
     var version by remember { mutableIntStateOf(0) }
     val findings = remember(version) { radioFindings(context) }
     var guide by remember { mutableStateOf(false) }
+    var applied by remember { mutableStateOf<String?>(null) }
     var ai by remember { mutableStateOf<String?>(null) }
     val useAi = remember { AiAsk.available(context) }
     if (useAi) LaunchedEffect(Unit) {
@@ -116,13 +117,15 @@ fun RadioCheckDialog(onClose: () -> Unit) {
                         when (f.fix) {
                             RadioCheck.Fix.THRESHOLD_15 -> TextButton(onClick = {
                                 Prefs(context).bandThresholdDb = RadioCheck.RECOMMENDED_DB
+                                applied = "Done: alert line set to 15 dB. The radio uses it from its next sweep."
                                 version++
-                            }) { Text("Apply: set it to 15 dB (takes effect at the next Start)") }
+                            }) { Text("Apply: set it to 15 dB") }
                             RadioCheck.Fix.SETUP_GUIDE -> TextButton(onClick = { guide = true }) { Text("Open the setup guide") }
                             null -> {}
                         }
                     }
                 }
+                applied?.let { Text(it, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) }
                 if (findings.isEmpty()) Text("Nothing to check yet: start scanning with the radio on.")
                 if (RadioCheck.wantsReport(findings)) {
                     Text("This looks like a Siren bug. Sending a problem report helps get it fixed.", fontWeight = FontWeight.SemiBold)

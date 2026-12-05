@@ -525,6 +525,7 @@ class ScanService : Service() {
     // --- RF via RTL-SDR ---
 
     private fun startRf() {
+        RadioStats.reset()
         if (!AutoTune.rfEnabled(this, prefs)) {
             Detections.setStatus {
                 it.copy(rf = if (prefs.autoOptimize && (prefs.frequenciesHz().isNotEmpty() || prefs.bands().isNotEmpty())) "off (no SDR dongle plugged in)" else "off")
@@ -588,6 +589,7 @@ class ScanService : Service() {
     /** A tire-sensor message heard on 315 MHz (called from the radio thread). */
     @Synchronized
     private fun onTireFrame(frame: Tpms.Frame) {
+        RadioStats.tireFrames.incrementAndGet()
         val now = System.currentTimeMillis()
         val loc = currentLocation()
         val before = TireStarts.map(this).toMap()
@@ -595,6 +597,7 @@ class ScanService : Service() {
         if (TireStarts.map(this) != before) TireStarts.save(this)
         val sensor = tireWatch.sensors[frame.id] ?: return
         if (!sensor.confirmed) return
+        RadioStats.tireSensors.set(tireWatch.sensors.values.count { it.confirmed })
         val id = "Tire sensor ${frame.id}"
         if (Hidden.rules.value.hides(Source.RF, id, null)) return
         val own = tireWatch.isOwn(frame.id)
@@ -861,7 +864,12 @@ class ScanService : Service() {
     @Volatile private var lastMovingAt = System.currentTimeMillis()
 
     private val locationListener = LocationListener { loc ->
-        if (loc.hasSpeed() && loc.speed >= MOVING_MPS) lastMovingAt = System.currentTimeMillis()
+        if (loc.hasSpeed() && loc.speed >= MOVING_MPS) {
+            val now = System.currentTimeMillis()
+            // Time moving, for the radio check-up (gaps over 10 s between fixes aren't counted).
+            (now - lastMovingAt).takeIf { it in 1..10_000 }?.let { RadioStats.movingMs.addAndGet(it) }
+            lastMovingAt = now
+        }
         if (loc.hasSpeed()) {
             val now = loc.speed >= AutoTune.DRIVING_MPS
             if (now != driving) { driving = now; checkBleSpeed() }

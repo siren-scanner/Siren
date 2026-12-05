@@ -385,6 +385,11 @@ private fun RadioSettings() {
     androidx.compose.material3.Button(onClick = { guide = true }, modifier = Modifier.fillMaxWidth()) {
         Text("Setup guide: antenna and dongle, with diagrams")
     }
+    var checkup by remember { mutableStateOf(false) }
+    if (checkup) RadioCheckDialog(onClose = { checkup = false })
+    androidx.compose.material3.OutlinedButton(onClick = { checkup = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Radio check-up: is it working, what to change")
+    }
     RfBetaNote()
     SettingRow(
         "RF monitoring (RTL-SDR)",
@@ -423,12 +428,12 @@ private fun RadioSettings() {
     HorizontalDivider()
     Text("Alert at %.0f dB above a channel's usual level".format(bandThreshold))
     Slider(
-        value = bandThreshold, valueRange = 8f..35f,
+        value = bandThreshold, valueRange = Prefs.MIN_BAND_THRESHOLD_DB..35f,
         onValueChange = { bandThreshold = it },
         onValueChangeFinished = { prefs.bandThresholdDb = bandThreshold },
     )
     Text(
-        "Higher means only transmitters very close to you. Start around 15 dB and raise it if distant traffic sets it off.",
+        "Higher means only transmitters very close to you. 15 dB is a good start; raise it if distant traffic sets it off. This doesn't affect tire sensors.",
         style = MaterialTheme.typography.bodySmall, color = Muted,
     )
     HorizontalDivider()

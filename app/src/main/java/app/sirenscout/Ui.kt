@@ -106,6 +106,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
         val summaryContext = LocalContext.current
         var scanStart by remember { mutableStateOf(0L) }
         var stopSummary by remember { mutableStateOf<Pair<Long, Long>?>(null) }
+        var stopCheck by remember { mutableStateOf(false) }
         LaunchedEffect(status.running, status.startedAt) {
             if (status.running) {
                 if (status.startedAt > 0) scanStart = status.startedAt
@@ -113,8 +114,11 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                 val from = scanStart
                 scanStart = 0
                 if (Prefs(summaryContext).aiSummarizeOnStop && AiAsk.available(summaryContext)) stopSummary = from to System.currentTimeMillis()
+                // Something in the radio looked like a bug: offer the check-up (and a report) after the summary.
+                if (RadioCheck.wantsReport(radioFindings(summaryContext))) stopCheck = true
             }
         }
+        if (stopCheck && stopSummary == null) RadioCheckDialog(onClose = { stopCheck = false })
         stopSummary?.let { (from, to) ->
             AiAnswerDialog("Summary of this scan", onDismiss = { stopSummary = null }, empty = "Nothing was recorded during this scan.") { ctx ->
                 delay(1_500) // the scanner saves its last History rows as it stops
@@ -1089,6 +1093,10 @@ internal fun DiagnosticsButtons() {
     var reports by remember { mutableStateOf(CrashReports.reports(context)) }
     Text("Diagnostics", style = MaterialTheme.typography.titleSmall)
     ScanHealthPanel()
+    var ask by remember { mutableStateOf(false) }
+    if (ask) AskSirenDialog(onClose = { ask = false })
+    if (AiAsk.available(context)) OutlinedButton(onClick = { ask = true }, modifier = Modifier.fillMaxWidth()) { Text("Ask Siren (on-device AI): quick questions") }
+    Button(onClick = { ProblemReport.send(context) }, modifier = Modifier.fillMaxWidth()) { Text("Send problem report (short, no places or device IDs)") }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
             onClick = { CrashReports.share(context, "Siren activity log", CrashReports.diagnostics(context)) },

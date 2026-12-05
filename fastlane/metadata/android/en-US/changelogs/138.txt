@@ -1,1 +1,0 @@
-Radio receiver setup guide with diagrams. Radio status is clearer, a replugged dongle resumes at once, lighter sweeps when parked on battery. New startup tour. Heading-up map no longer spins when you stop. Fixes to row names and the map alert bar.

@@ -1,0 +1,1 @@
+Fixed false radio alerts on the same few channels. Always-on channels and electrical noise no longer alert. New Radio check-up with one-tap fixes, and Send problem report in Help.

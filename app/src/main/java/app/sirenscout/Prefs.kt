@@ -4,7 +4,10 @@ import android.content.Context
 import kotlin.math.roundToLong
 
 class Prefs(context: Context) {
-    companion object { const val FILE = "settings" }
+    companion object {
+        const val FILE = "settings"
+        const val MIN_BAND_THRESHOLD_DB = 12f
+    }
     private val sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     /** Matches weaker than this (dBm) are listed but don't alert. */
@@ -262,7 +265,8 @@ class Prefs(context: Context) {
 
     /** How far above a channel's usual level counts as "nearby"; higher = closer transmitters only. */
     var bandThresholdDb: Float
-        get() = sp.getFloat("band_threshold_db", 15f)
+        // Never below 12 dB: lower, ordinary noise sets off radio alerts (it doesn't help tire sensors).
+        get() = sp.getFloat("band_threshold_db", 15f).coerceAtLeast(MIN_BAND_THRESHOLD_DB)
         set(v) = sp.edit().putFloat("band_threshold_db", v).apply()
 
     fun bands(): List<RadioBand> = buildList {

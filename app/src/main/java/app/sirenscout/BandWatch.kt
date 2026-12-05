@@ -71,6 +71,15 @@ class BandAnalyzer(private val sampleRate: Int, private val fftSize: Int = 1024)
     /** Only the middle of the tuned span is used; the dongle's filters roll off at the edges. */
     val usableSpanHz = (sampleRate * 0.78).toLong()
 
+    /**
+     * How far apart tuning steps are: the usable span rounded down to whole channels. Steps then
+     * split the band exactly on channel boundaries, so each channel is measured whole by one step.
+     * (Before, a channel on a seam was measured twice - whole by one step and as a 1-2 bin sliver
+     * by the next - and the sliver's ~10 dB lower reading became its "usual" level, so the whole
+     * reading looked like a transmission every sweep.)
+     */
+    fun stepHz(channelHz: Long = CHANNEL_HZ) = usableSpanHz / channelHz * channelHz
+
     private val window = DoubleArray(fftSize) { 0.5 - 0.5 * cos(2 * PI * it / (fftSize - 1)) }
     private val twCos = DoubleArray(fftSize / 2) { cos(-2 * PI * it / fftSize) }
     private val twSin = DoubleArray(fftSize / 2) { sin(-2 * PI * it / fftSize) }
@@ -88,10 +97,11 @@ class BandAnalyzer(private val sampleRate: Int, private val fftSize: Int = 1024)
     /** Tuning centers that cover [band] with the usable middle of each step. */
     fun steps(band: RadioBand): List<Long> {
         val steps = mutableListOf<Long>()
+        val step = stepHz()
         var lo = band.loHz
         while (lo < band.hiHz) {
-            steps += lo + usableSpanHz / 2
-            lo += usableSpanHz
+            steps += lo + step / 2
+            lo += step
         }
         return steps
     }
@@ -104,10 +114,12 @@ class BandAnalyzer(private val sampleRate: Int, private val fftSize: Int = 1024)
         val bins = averagedSpectrum(iq)
         val binHz = sampleRate.toDouble() / fftSize
         val sums = HashMap<Long, Double>()
+        val half = stepHz(channelHz) / 2.0
         for (k in 0 until fftSize) {
             val offset = (if (k < fftSize / 2) k else k - fftSize) * binHz
             // Skip the DC spike every RTL-SDR has at its tuned center, and the rolled-off edges.
-            if (kotlin.math.abs(offset) < DC_GUARD_HZ || kotlin.math.abs(offset) > usableSpanHz / 2.0) continue
+            // Only this step's own channels (see stepHz): a channel is never split between two steps.
+            if (kotlin.math.abs(offset) < DC_GUARD_HZ || offset < -half || offset >= half) continue
             val freq = centerHz + offset
             if (freq < band.loHz || freq >= band.hiHz) continue
             val channel = band.loHz + ((freq - band.loHz) / channelHz).toLong() * channelHz + channelHz / 2
@@ -181,9 +193,16 @@ class BandAnalyzer(private val sampleRate: Int, private val fftSize: Int = 1024)
  * Learns each channel's normal level and reports the strongest channel well above it. A floor
  * that drops quickly and rises slowly ignores transmitters that are always on.
  */
-class ChannelFloors(private val thresholdDb: Float, private val warmupSweeps: Int = 3) {
+class ChannelFloors(
+    private val thresholdDb: Float,
+    private val warmupSweeps: Int = 3,
+    /** Sweeps in a row a channel may stay lit before it counts as always on (a fixed transmitter or interference). */
+    private val steadySweeps: Int = STEADY_SWEEPS,
+    private val onSteady: (channelHz: Long) -> Unit = {},
+) {
     private val floors = HashMap<Long, Double>()
     private val seen = HashMap<Long, Int>()
+    private val litStreak = HashMap<Long, Int>()
 
     data class Hit(val channelHz: Long, val levelDb: Double, val aboveDb: Double)
 
@@ -201,9 +220,25 @@ class ChannelFloors(private val thresholdDb: Float, private val warmupSweeps: In
             }
             if (floor == null || count <= warmupSweeps) continue
             val above = level - floor
-            if (above >= thresholdDb && (best == null || above > best.aboveDb)) best = Hit(channel, level, above)
+            if (above < thresholdDb) { litStreak.remove(channel); continue }
+            // Police radios talk in bursts. A channel lit sweep after sweep for minutes is a fixed
+            // transmitter or interference: learn it as the channel's usual level and stop alerting.
+            val streak = (litStreak[channel] ?: 0) + 1
+            if (streak >= steadySweeps) {
+                floors[channel] = level
+                litStreak.remove(channel)
+                onSteady(channel)
+                continue
+            }
+            litStreak[channel] = streak
+            if (best == null || above > best.aboveDb) best = Hit(channel, level, above)
         }
         return best
+    }
+
+    companion object {
+        /** About 2-3 minutes of sweeps. */
+        const val STEADY_SWEEPS = 20
     }
 
     val learning get() = seen.values.maxOrNull()?.let { it <= warmupSweeps } ?: true

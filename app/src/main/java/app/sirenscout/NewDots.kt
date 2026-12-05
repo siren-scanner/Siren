@@ -28,7 +28,8 @@ object NewDots {
         "APPEARANCE" to 135, // 1.1.33 themes, driving view
         "ALERTS" to 130,   // 1.1.10 Sound/Notify per alert, 1.1.13 speak alerts, 1.1.14 snooze length, 1.1.19 floating bubble, 1.1.28 glasses / skimmers split
         "AIR" to 120,      // 1.1.18 drones over Wi-Fi Aware
-        "RADIO" to 138,    // 2.0.2 receiver setup guide
+        "RADIO" to 139,    // 2.0.2 receiver setup guide, 2.0.3 radio check-up
+        "HELP" to 139,     // 2.0.3 send problem report, Ask Siren
         "CAR" to 118,      // 1.1.16 start in the car
         "STORAGE" to 123,  // 1.1.21 cameras ahead of time
         "SCANNING" to 134, // 1.1.24 screen on while charging, 1.1.30 start-in-the-car moved here, 1.1.32 car picker drop-down

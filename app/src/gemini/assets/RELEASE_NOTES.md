@@ -2,6 +2,13 @@
 
 Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano AI and Google Play services (for the "turn on location" prompt). It needs a phone with Gemini Nano through Android AICore (for example Pixel 9 and 10); Settings > On-device AI says whether yours is supported. Everything runs on the phone; nothing is sent anywhere. It installs next to the regular open-source Siren. Newest first.
 
+## 2.0.3 · Dec 5, 2026
+- Fixed: false "radio transmitting nearby" alerts on the same few channels (799.79, 806.79, 813.19, 821.79 MHz...). Channels on the seam between two tuning steps were measured twice, and the partial reading made the whole one look like a transmission every sweep.
+- Radio: a channel lit for minutes on end is learned as background, several channels jumping at once by a little is treated as electrical noise, and the alert line can't go below 12 dB (it doesn't affect tire sensors).
+- Radio check-up (Settings > Radio): what the radio did this scan, whether it looks healthy, and one-tap fixes for settings.
+- Send problem report (Settings > Help & diagnostics): a short report for the developer, with no places, device IDs or network names. Siren offers it when something looks like a bug.
+- Ask Siren (Settings > Help & diagnostics): quick questions answered by the on-device AI, which also explains the radio check-up.
+
 ## 2.0.2 · Dec 4, 2026
 - Radio receiver setup guide (Settings > Aircraft, drones & radio > Setup guide): how to connect an RTL-SDR dongle, the antenna length for police radios (8.8 cm arms) and tire sensors (22.6 cm), which way up, where to put it in the car, the settings to use and what to do if something's wrong, with diagrams.
 - The startup tour shows the 2.0 screens: the status card, the Nearby switch, the map, a device's details, Air and themes.

@@ -56,7 +56,9 @@ class RtlTcpMonitor(
 ) {
     private val analyzer = BandAnalyzer(SAMPLE_RATE)
     /** Kept across reconnects, so a dropped connection doesn't restart learning. */
-    private val bandFloors = bands.associate { it.id to ChannelFloors(bandThresholdDb) }
+    private val bandFloors = bands.associate {
+        it.id to ChannelFloors(bandThresholdDb) { ch -> RadioStats.steadyChannels.merge(ch, 1, Int::plus) }
+    }
     /** Sweeps done, also kept across reconnects (a replugged dongle goes straight back to watching). */
     @Volatile private var sweepsDone = 0
 
@@ -78,11 +80,14 @@ class RtlTcpMonitor(
                     socket.connect(InetSocketAddress(host, port), 3000)
                     handshake()?.let { socket.getOutputStream().apply { write(it); flush() } }
                     socket.soTimeout = 5000
+                    RadioStats.connects.incrementAndGet()
                     sweeps = session(socket, floors, sweeps)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
+                if (sweepsDone > 0) RadioStats.dropouts.incrementAndGet()
+                RadioStats.lastError = e.javaClass.simpleName + (e.message?.let { ": " + it.take(120) } ?: "")
                 onStatus(
                     if (e is java.net.ConnectException || e.message?.contains("ECONNREFUSED") == true || e is java.net.SocketTimeoutException)
                         (if (host == "127.0.0.1" || host == "localhost") "dongle not connected - retrying" else "can't reach the radio at $host:$port - retrying")
@@ -138,15 +143,18 @@ class RtlTcpMonitor(
                 }
             }
             // Band watch: step across each band, looking for a channel that suddenly lights up.
+            val hits = ArrayList<Pair<RadioBand, ChannelFloors.Hit>>()
             for (band in bands) {
                 val floors = bandFloors.getValue(band.id)
                 for (center in analyzer.steps(band)) {
                     command(CMD_FREQ, center.toInt())
                     input.readFully(settle)
                     input.readFully(measure)
-                    floors.update(analyzer.channelPowers(measure, center, band))?.let { onBandHit(band, it) }
+                    floors.update(analyzer.channelPowers(measure, center, band))?.let { hits += band to it }
                 }
             }
+            if (isInterference(hits.map { it.second }, bandThresholdDb)) RadioStats.interferenceSweeps.incrementAndGet()
+            else hits.forEach { (band, hit) -> RadioStats.bandHits.incrementAndGet(); onBandHit(band, hit) }
             val save = saving()
             // Tire sensors send a short burst about once a minute while driving: listen a few seconds each round.
             if (tireSensors && !save) {
@@ -163,6 +171,8 @@ class RtlTcpMonitor(
             }
             sweeps++
             sweepsDone = sweeps
+            RadioStats.sweeps.incrementAndGet()
+            if (save) RadioStats.savingSweeps.incrementAndGet()
             if (save) {
                 // Rest, then drop whatever the receiver queued meanwhile: old samples from the last
                 // frequency must never be measured as the next one.
@@ -229,6 +239,14 @@ class RtlTcpMonitor(
         private const val SETTLE_BYTES = 196_608 // ~96 ms of IQ data
         private const val MEASURE_BYTES = 131_072 // ~64 ms of IQ data
         private const val WARMUP_SWEEPS = 5
+
+        /**
+         * Several tuning steps lighting up in one sweep, all only just over the line, is electrical
+         * noise (a charger, heater lines, the car's wiring) lifting everything - a nearby radio shows
+         * on one channel, and strongly.
+         */
+        fun isInterference(hits: List<ChannelFloors.Hit>, thresholdDb: Float): Boolean =
+            hits.size >= 3 && hits.all { it.aboveDb < thresholdDb + 6 }
         /** Rest between sweeps while saving battery: roughly halves the work, with alerts still within seconds. */
         private const val SAVING_REST_MS = 4_000L
         /** Half a second of I/Q per decode, 6 per round: 3 s on 315 MHz each sweep. */

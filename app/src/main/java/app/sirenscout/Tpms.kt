@@ -86,7 +86,10 @@ object Tpms {
             while (i < n && i - lastHigh < MAX_GAP) { if (mag[i] >= floor * BURST_FACTOR) lastHigh = i; i++ }
             val end = lastHigh + 1
             // A burst that ended within the part the previous call covered was reported then.
-            if (end - start >= MIN_BURST && end > skipEndingBefore) frames += burst(re, im, mag, floor, start, end)
+            if (end - start >= MIN_BURST && end > skipEndingBefore) {
+                RadioStats.tireBursts.incrementAndGet()
+                frames += burst(re, im, mag, floor, start, end)
+            }
         }
         return frames
     }

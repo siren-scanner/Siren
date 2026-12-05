@@ -66,10 +66,17 @@ object RadioCheck {
     data class Finding(val level: Level, val title: String, val detail: String, val fix: Fix? = null)
 
     const val RECOMMENDED_DB = 15f
+    /** Errors meaning nothing answered on the dongle's port: it isn't plugged in or another app has it. */
+    private val NOT_CONNECTED = listOf("ECONNREFUSED", "ConnectException", "SocketTimeoutException", "not connected")
 
     fun findings(s: Stats, set: Settings): List<Finding> = buildList {
         if (!set.radioOn) return@buildList
-        if (s.sweeps == 0 && s.minutes >= 2) {
+        // Siren couldn't reach the dongle at all: a setup problem (not plugged in, or another app has it), not a bug.
+        val notConnected = s.sweeps == 0 && s.lastError?.let { e -> NOT_CONNECTED.any { e.contains(it) } } == true
+        if (notConnected) {
+            add(Finding(Level.SUGGEST, "Dongle not connected", "Siren couldn't reach the radio dongle. Plug it in firmly; close other radio apps " +
+                "(like RF Sentinel), since only one app can use it; then unplug and replug it, and pick Siren if Android asks.", Fix.SETUP_GUIDE))
+        } else if (s.sweeps == 0 && s.minutes >= 2) {
             add(Finding(Level.SUGGEST, "The radio never started", "No sweeps in %.0f minutes. Check the dongle is plugged in and Siren has USB permission.".format(s.minutes), Fix.SETUP_GUIDE))
         }
         if (s.dropouts >= 6) {
@@ -96,7 +103,7 @@ object RadioCheck {
                 add(Finding(Level.SUGGEST, "No tire sensors yet", "%.0f minutes of driving, no other car's sensors. They're weak: use the long antenna arms (22.6 cm / 8.9 in) or a wideband antenna, ideally outside the car.".format(s.movingMinutes), Fix.SETUP_GUIDE))
             }
         }
-        if (s.lastError != null && s.sweeps == 0) {
+        if (s.lastError != null && s.sweeps == 0 && !notConnected) {
             add(Finding(Level.BUG, "Radio error", s.lastError))
         }
         if (isEmpty() && s.sweeps > 0) add(Finding(Level.OK, "Radio looks healthy", "${s.sweeps} sweeps, nothing unusual."))

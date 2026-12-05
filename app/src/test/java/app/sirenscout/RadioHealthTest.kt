@@ -64,6 +64,9 @@ class RadioHealthTest {
         assertFalse(RadioCheck.wantsReport(noTires))
         assertEquals(RadioCheck.Fix.SETUP_GUIDE, noTires.single().fix)
         assertTrue(RadioCheck.findings(stats(), on.copy(radioOn = false)).isEmpty())
+        val unplugged = RadioCheck.findings(stats(sweeps = 0).copy(lastError = "ConnectException: failed to connect: ECONNREFUSED"), on)
+        assertEquals("Dongle not connected", unplugged.single().title)
+        assertFalse(RadioCheck.wantsReport(unplugged))
     }
 
     @Test

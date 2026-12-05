@@ -417,6 +417,21 @@ private fun RadioSettings() {
     BandSwitch("800 MHz shared (806-821 MHz)", "Many county systems, but also utilities and businesses - more false alarms.", band800) {
         band800 = it; prefs.band800Shared = it
     }
+    var firstNet by remember { mutableStateOf(prefs.bandFirstNet) }
+    BandSwitch(
+        "FirstNet cellular (788-798 MHz)",
+        "The phone / modem side of the public-safety LTE network: police car routers and officers' phones. AT&T phones can use it too, " +
+            "so it's only a sign. Adds about 2 seconds to each sweep.",
+        firstNet,
+    ) { firstNet = it; prefs.bandFirstNet = it }
+    var excluded by remember { mutableStateOf(prefs.rfExcluded) }
+    androidx.compose.material3.OutlinedTextField(
+        value = excluded, onValueChange = { excluded = it; prefs.rfExcluded = it },
+        label = { Text("Never report these ranges (MHz)") },
+        placeholder = { Text("e.g. 809.5-810 utility") },
+        supportingText = { Text("One per line, \"low-high name\". For a nearby business or utility system that keeps showing up. ${prefs.excludedRanges().size} valid.") },
+        modifier = Modifier.fillMaxWidth(),
+    )
     HorizontalDivider()
     Text("Tire sensors", style = MaterialTheme.typography.titleSmall)
     BandSwitch(
@@ -443,8 +458,8 @@ private fun RadioSettings() {
     OutlinedTextField(
         value = freqs, onValueChange = { freqs = it; prefs.rfFrequencies = it },
         label = { Text("Frequencies to watch (MHz)") },
-        placeholder = { Text("e.g. 155.475, 460.250") },
-        supportingText = { Text("Use the frequencies radios transmit on (\"input\"), from RadioReference. ${prefs.frequenciesHz().size} valid.") },
+        placeholder = { Text("e.g. 155.475 County fire") },
+        supportingText = { Text("One per line with a name (\"154.4300 County fire\"), or several separated by commas. Use the frequencies radios transmit on (\"input\"), from RadioReference. ${prefs.frequenciesHz().size} valid.") },
         modifier = Modifier.fillMaxWidth(),
     )
     Text("Trigger at %.0f dB above the noise floor".format(threshold))
@@ -637,7 +652,8 @@ private fun Credits() {
     Text(
         (if (BuildConfig.AUTHOR.isNotEmpty()) "Siren was created by ${BuildConfig.AUTHOR} and built with Claude, Anthropic's AI assistant."
         else "Siren was built with Claude, Anthropic's AI assistant.") +
-            " Maps © OpenStreetMap contributors.",
+            " Maps © OpenStreetMap contributors. Tire-sensor decoders and radio time-slot detection from RF Sentinel " +
+            "(GPL-3.0), whose tire decoders follow rtl_433 (GPL-2.0-or-later).",
         style = MaterialTheme.typography.bodySmall, color = Muted,
     )
 }

@@ -15,6 +15,10 @@ data class RadioBand(
     val loHz: Long,
     val hiHz: Long,
     val signature: Signature,
+    /** Width measured as one "channel": 12.5 kHz radio channels, wider for cellular (LTE) signals. */
+    val channelHz: Long = BandAnalyzer.CHANNEL_HZ,
+    /** A cellular (LTE uplink) band: wideband by nature, so never counted towards the interference rule. */
+    val cellular: Boolean = false,
 )
 
 object Bands {
@@ -54,7 +58,22 @@ object Bands {
         ),
     )
 
-    val ALL = listOf(PS_700, NPSPAC, SHARED_800)
+    /**
+     * LTE Band 14 uplink, FirstNet's public-safety network: what police car modems and officers'
+     * phones send on. AT&T customers' phones may use it too, so a weak sign (after RF Sentinel's
+     * cellular-uplink watch). 200 kHz "channels", about one LTE resource block.
+     */
+    val FIRSTNET = RadioBand(
+        "band-firstnet", "FirstNet cellular (Band 14)", 788_000_000, 798_000_000,
+        signature(
+            "rf-band-firstnet", "Cellular transmitter close by (FirstNet)", Confidence.LOW,
+            "788-798 MHz is the phone / modem side of LTE Band 14, the FirstNet public-safety network used by police car " +
+                "routers and officers' phones. AT&T phones can use it too, so it's only a sign - stronger together with police gear nearby.",
+        ),
+        channelHz = 200_000, cellular = true,
+    )
+
+    val ALL = listOf(PS_700, NPSPAC, SHARED_800, FIRSTNET)
 
     fun signatureById(id: String) = ALL.firstOrNull { it.signature.id == id }?.signature
 }
@@ -97,7 +116,7 @@ class BandAnalyzer(private val sampleRate: Int, private val fftSize: Int = 1024)
     /** Tuning centers that cover [band] with the usable middle of each step. */
     fun steps(band: RadioBand): List<Long> {
         val steps = mutableListOf<Long>()
-        val step = stepHz()
+        val step = stepHz(band.channelHz)
         var lo = band.loHz
         while (lo < band.hiHz) {
             steps += lo + step / 2
@@ -110,7 +129,7 @@ class BandAnalyzer(private val sampleRate: Int, private val fftSize: Int = 1024)
      * Power (dBFS) per [channelHz]-wide channel inside [band] and within the usable span of a
      * capture tuned to [centerHz]. Keys are channel center frequencies.
      */
-    fun channelPowers(iq: ByteArray, centerHz: Long, band: RadioBand, channelHz: Long = CHANNEL_HZ): Map<Long, Double> {
+    fun channelPowers(iq: ByteArray, centerHz: Long, band: RadioBand, channelHz: Long = band.channelHz): Map<Long, Double> {
         val bins = averagedSpectrum(iq)
         val binHz = sampleRate.toDouble() / fftSize
         val sums = HashMap<Long, Double>()
@@ -126,6 +145,33 @@ class BandAnalyzer(private val sampleRate: Int, private val fftSize: Int = 1024)
             sums[channel] = (sums[channel] ?: 0.0) + bins[k]
         }
         return sums.mapValues { 10 * log10(it.value + 1e-12) }
+    }
+
+    /**
+     * One channel's level (dB, same scale as [channelPowers]) in [groupMs] steps of time across the
+     * capture, to see a time-slot radio's on/off rhythm (after RF Sentinel's burst spectrum).
+     */
+    fun channelLevelsOverTime(iq: ByteArray, centerHz: Long, channelCenterHz: Long, channelHz: Long = CHANNEL_HZ, groupMs: Double = 2.0): FloatArray {
+        val binHz = sampleRate.toDouble() / fftSize
+        val bins = (0 until fftSize).filter { k ->
+            val offset = (if (k < fftSize / 2) k else k - fftSize) * binHz
+            kotlin.math.abs(offset) >= DC_GUARD_HZ && kotlin.math.abs(centerHz + offset - channelCenterHz) < channelHz / 2.0
+        }
+        val per = maxOf(1, kotlin.math.round(groupMs / 1000 * sampleRate / fftSize).toInt())
+        val re = DoubleArray(fftSize); val im = DoubleArray(fftSize)
+        val out = ArrayList<Float>()
+        var acc = 0.0; var inGroup = 0; var i = 0
+        while (i + 2 * fftSize <= iq.size) {
+            for (n in 0 until fftSize) {
+                re[n] = ((iq[i].toInt() and 0xFF) - 127.5) / 127.5 * window[n]
+                im[n] = ((iq[i + 1].toInt() and 0xFF) - 127.5) / 127.5 * window[n]
+                i += 2
+            }
+            fft(re, im)
+            for (k in bins) acc += (re[k] * re[k] + im[k] * im[k]) / (fftSize.toDouble() * fftSize)
+            if (++inGroup == per) { out += (10 * log10(acc / per + 1e-12)).toFloat(); acc = 0.0; inGroup = 0 }
+        }
+        return out.toFloatArray()
     }
 
     /** Averages windowed FFT power over every full block in [iq] (8-bit unsigned I/Q pairs). */
@@ -243,4 +289,32 @@ class ChannelFloors(
     }
 
     val learning get() = seen.values.maxOrNull()?.let { it <= warmupSweeps } ?: true
+}
+
+/**
+ * A handheld or car radio using time slots (DMR, P25 Phase 2) sends in a fixed rhythm - about
+ * 27.5 ms on in every 60 ms frame - and is truly off in between; a repeater or tower fills every
+ * slot and stays on. [above] is the channel's level over its usual level, one value per [groupMs].
+ * Ported from RF Sentinel's RadioWatch.isTdma (GPL-3.0).
+ */
+object SlotRhythm {
+    private const val ACTIVE_DB = 12
+    private const val DMR_BURST_MS = 27.5
+    private const val DMR_FRAME_MS = 60.0
+
+    fun isHandset(above: FloatArray, groupMs: Double = 2.0, active: Int = ACTIVE_DB): Boolean {
+        if (above.size * groupMs < DMR_FRAME_MS * 0.9) return false
+        val peak = above.max()
+        if (peak < active + 6) return false
+        val on = BooleanArray(above.size) { above[it] >= peak - 10 && above[it] >= active }
+        val quiet = above.count { it <= minOf(6, active + 2) }
+        var run = 0; var longest = 0; var runs = 0
+        for (i in on.indices) {
+            if (on[i]) { run++; if (run == 1) runs++; longest = maxOf(longest, run) } else run = 0
+        }
+        val longestMs = longest * groupMs
+        return runs >= 1 && quiet >= above.size / 3 &&
+            longestMs >= DMR_BURST_MS * 0.5 && longestMs <= DMR_BURST_MS + 2 * groupMs &&
+            on.count { it } <= above.size * 0.6
+    }
 }

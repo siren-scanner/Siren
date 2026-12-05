@@ -39,10 +39,13 @@ class RtlTcpMonitor(
     private val bandThresholdDb: Float = 15f,
     /** The alert line now (read every sweep, so changing the setting applies at once). */
     private val bandThresholdNow: () -> Float = { bandThresholdDb },
-    private val onBandHit: (RadioBand, ChannelFloors.Hit) -> Unit = { _, _ -> },
+    /** A band hit, and whether it had a time-slot handset's rhythm (DMR / P25 Phase 2). */
+    private val onBandHit: (RadioBand, ChannelFloors.Hit, Boolean) -> Unit = { _, _, _ -> },
+    /** Ranges never to report ("462-469 business band" in Settings). */
+    private val excludedHz: List<LongRange> = emptyList(),
     /** Listen for tire-pressure sensors on 315 MHz between sweeps. */
     private val tireSensors: Boolean = false,
-    private val onTireFrame: (Tpms.Frame) -> Unit = {},
+    private val onTireReading: (TpmsDecode.Reading) -> Unit = {},
     /**
      * True to save battery (on battery and parked): rest between sweeps and skip tire sensors,
      * which parked cars around you rarely send anyway.
@@ -145,7 +148,7 @@ class RtlTcpMonitor(
                 }
             }
             // Band watch: step across each band, looking for a channel that suddenly lights up.
-            val hits = ArrayList<Pair<RadioBand, ChannelFloors.Hit>>()
+            val hits = ArrayList<Triple<RadioBand, ChannelFloors.Hit, Boolean>>()
             val line = bandThresholdNow()
             bandFloors.values.forEach { it.thresholdDb = line }
             for (band in bands) {
@@ -154,23 +157,40 @@ class RtlTcpMonitor(
                     command(CMD_FREQ, center.toInt())
                     input.readFully(settle)
                     input.readFully(measure)
-                    floors.update(analyzer.channelPowers(measure, center, band))?.let { hits += band to it }
+                    floors.update(analyzer.channelPowers(measure, center, band))
+                        ?.takeIf { h -> excludedHz.none { h.channelHz in it } }
+                        ?.let { h ->
+                            // Same capture, in 2 ms steps: a handset's on/off time-slot rhythm?
+                            val handset = !band.cellular && run {
+                                val floor = h.levelDb - h.aboveDb
+                                val levels = analyzer.channelLevelsOverTime(measure, center, h.channelHz, band.channelHz)
+                                SlotRhythm.isHandset(FloatArray(levels.size) { (levels[it] - floor).toFloat() })
+                            }
+                            hits += Triple(band, h, handset)
+                        }
                 }
             }
-            if (isInterference(hits.map { it.second }, line)) RadioStats.interferenceSweeps.incrementAndGet()
-            else hits.forEach { (band, hit) -> RadioStats.bandHits.incrementAndGet(); onBandHit(band, hit) }
+            // Cellular signals are wide by nature, so they never count towards the interference rule.
+            val (cell, narrow) = hits.partition { it.first.cellular }
+            val noise = isInterference(narrow.map { it.second }, line)
+            if (noise) RadioStats.interferenceSweeps.incrementAndGet()
+            (if (noise) cell else hits).forEach { (band, hit, handset) ->
+                RadioStats.bandHits.incrementAndGet()
+                if (handset) RadioStats.handsetHits.incrementAndGet()
+                onBandHit(band, hit, handset)
+            }
             val save = saving()
             // Tire sensors send a short burst about once a minute while driving: listen a few seconds each round.
             if (tireSensors && !save) {
-                command(CMD_FREQ, Tpms.TUNE_HZ.toInt())
+                // Tuned a multiple of the decoder's rate below 315 MHz, so the dongle's centre spike
+                // falls on a null (see TpmsDecode.Demod). Exact decoders per sensor make, with checksums.
+                command(CMD_FREQ, (TPMS_HZ - TpmsDecode.RATE).toInt())
                 input.readFully(settle)
-                var tail = ByteArray(0)
+                val demod = TpmsDecode.Demod(SAMPLE_RATE, TpmsDecode.RATE.toDouble(), onTireReading)
+                val chunk = ByteArray(TIRE_CHUNK_BYTES)
                 repeat(TIRE_LISTEN_CHUNKS) {
-                    val chunk = ByteArray(TIRE_CHUNK_BYTES)
                     input.readFully(chunk)
-                    // A little of the previous chunk too, so a message split between chunks still decodes.
-                    Tpms.decode(tail + chunk, alreadyCoveredBytes = tail.size).forEach(onTireFrame)
-                    tail = chunk.copyOfRange(chunk.size - TIRE_OVERLAP_BYTES, chunk.size)
+                    demod.feed(chunk, chunk.size / 2)
                 }
             }
             sweeps++
@@ -255,8 +275,9 @@ class RtlTcpMonitor(
         private const val SAVING_REST_MS = 4_000L
         /** Half a second of I/Q per decode, 6 per round: 3 s on 315 MHz each sweep. */
         private const val TIRE_CHUNK_BYTES = 1_024_000
-        private const val TIRE_LISTEN_CHUNKS = 6
-        private const val TIRE_OVERLAP_BYTES = 65_536
+        /** 0.5 s each: 5 s of listening per round (sensors send about every 15-60 s while driving). */
+        private const val TIRE_LISTEN_CHUNKS = 10
+        private const val TPMS_HZ = 315_000_000L
 
         // IF_OFFSET_HZ / SAMPLE_RATE = 125/512, so the local oscillator repeats every 512 samples.
         private const val LO_LEN = 512

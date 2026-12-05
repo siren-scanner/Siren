@@ -8,6 +8,10 @@ Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano
 - Radio check-up (Settings > Radio): what the radio did this scan, whether it looks healthy, and one-tap fixes for settings.
 - Send problem report (Settings > Help & diagnostics): a short report for the developer, with no places, device IDs or network names. Siren offers it when something looks like a bug.
 - Ask Siren (Settings > Help & diagnostics): quick questions answered by the on-device AI, which also explains the radio check-up.
+- Tire sensors: exact decoders for the common makes (Ford, Toyota, Schrader for GM / Chrysler / Subaru / Nissan / BMW, Hyundai / Kia, Citroen / Peugeot), each message checked by its checksum, with the tire pressure shown. Siren also listens longer each round. (Decoders from RF Sentinel, after rtl_433.)
+- Radio hits say "handset" when they have the time-slot rhythm of a handheld or car radio (DMR, P25 Phase 2) rather than a tower, and "closer" or "moving away" as the signal changes.
+- New optional band: FirstNet cellular (788-798 MHz), the public-safety LTE network's phone / modem side.
+- Watched frequencies can have names ("154.4300 County fire"), and "Never report these ranges" hides a nearby business or utility system.
 
 ## 2.0.2 · Dec 4, 2026
 - Radio receiver setup guide (Settings > Aircraft, drones & radio > Setup guide): how to connect an RTL-SDR dongle, the antenna length for police radios (8.8 cm arms) and tire sensors (22.6 cm), which way up, where to put it in the car, the settings to use and what to do if something's wrong, with diagrams.

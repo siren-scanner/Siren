@@ -269,11 +269,27 @@ class Prefs(context: Context) {
         get() = sp.getFloat("band_threshold_db", 15f).coerceAtLeast(MIN_BAND_THRESHOLD_DB)
         set(v) = sp.edit().putFloat("band_threshold_db", v).apply()
 
+    /** LTE Band 14 uplink (FirstNet). Off by default: it adds time to each sweep and is only a weak sign. */
+    var bandFirstNet: Boolean
+        get() = sp.getBoolean("band_firstnet", false)
+        set(v) = sp.edit().putBoolean("band_firstnet", v).apply()
+
     fun bands(): List<RadioBand> = buildList {
         if (band700) add(Bands.PS_700)
         if (bandNpspac) add(Bands.NPSPAC)
         if (band800Shared) add(Bands.SHARED_800)
+        if (bandFirstNet) add(Bands.FIRSTNET)
     }
+
+    /** Ranges never to report, one per line: "462-469 business band" (MHz). */
+    var rfExcluded: String
+        get() = sp.getString("rf_excluded", "") ?: ""
+        set(v) = sp.edit().putString("rf_excluded", v).apply()
+
+    fun excludedRanges(): List<LongRange> = RfText.ranges(rfExcluded)
+
+    /** Names for watched frequencies: "154.4300 County fire" lines. */
+    fun frequencyNames(): Map<Long, String> = RfText.names(rfFrequencies)
 
     /** Serve a live page for another screen on the local network (e.g. a car's browser). */
     var carDisplay: Boolean
@@ -431,12 +447,7 @@ class Prefs(context: Context) {
 
     val isLocalSdr get() = rtlHost == "127.0.0.1" || rtlHost.equals("localhost", ignoreCase = true)
 
-    fun frequenciesHz(): List<Long> = rfFrequencies
-        .split(Regex("[,\\s]+"))
-        .mapNotNull { it.toDoubleOrNull() }
-        .filter { it in 24.0..1766.0 } // typical RTL-SDR tuning range
-        .map { (it * 1e6).roundToLong() }
-        .distinct()
+    fun frequenciesHz(): List<Long> = RfText.frequencies(rfFrequencies)
 }
 
 /** What scanning has found out about Wi-Fi scan throttling, for phones that hide the setting. */
@@ -462,3 +473,33 @@ const val FALLBACK_UPDATE_URL = BuildConfig.UPDATE_FALLBACK_URL
 
 /** False for builds that are updated by an app store (F-Droid) rather than by Siren itself. */
 const val SELF_UPDATES = DEFAULT_UPDATE_URL != ""
+
+/**
+ * The radio settings' text fields (pure, for testing). Watched frequencies: numbers in MHz,
+ * separated by commas or spaces, or one per line with a name ("154.4300 County fire").
+ * Excluded ranges: "462-469 business band", one per line. (Formats after RF Sentinel's.)
+ */
+object RfText {
+    private const val MIN_MHZ = 24.0
+    private const val MAX_MHZ = 1766.0 // typical RTL-SDR tuning range
+    private val NAMED = Regex("""^\s*(\d{2,4}(?:[.,]\d+)?)\s*(?:mhz)?\s+([^\d\s].*)$""", RegexOption.IGNORE_CASE)
+    private val RANGE = Regex("""^\s*(\d{2,4}(?:\.\d+)?)\s*(?:-|–|to)\s*(\d{2,4}(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+
+    private fun hz(mhz: Double) = (mhz * 1e6).roundToLong()
+
+    fun frequencies(text: String): List<Long> = text.lines().flatMap { line ->
+        NAMED.find(line)?.let { listOf(it.groupValues[1].replace(',', '.')) } ?: line.split(Regex("[,\\s]+"))
+    }.mapNotNull { it.toDoubleOrNull() }.filter { it in MIN_MHZ..MAX_MHZ }.map(::hz).distinct()
+
+    fun names(text: String): Map<Long, String> = text.lines().mapNotNull { line ->
+        val m = NAMED.find(line) ?: return@mapNotNull null
+        val mhz = m.groupValues[1].replace(',', '.').toDoubleOrNull()?.takeIf { it in MIN_MHZ..MAX_MHZ } ?: return@mapNotNull null
+        hz(mhz) to m.groupValues[2].trim()
+    }.toMap()
+
+    fun ranges(text: String): List<LongRange> = text.lines().mapNotNull { line ->
+        val m = RANGE.find(line) ?: return@mapNotNull null
+        val a = m.groupValues[1].toDouble(); val b = m.groupValues[2].toDouble()
+        hz(minOf(a, b))..hz(maxOf(a, b))
+    }
+}

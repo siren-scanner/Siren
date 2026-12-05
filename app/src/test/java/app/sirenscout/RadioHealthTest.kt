@@ -65,4 +65,39 @@ class RadioHealthTest {
         assertEquals(RadioCheck.Fix.SETUP_GUIDE, noTires.single().fix)
         assertTrue(RadioCheck.findings(stats(), on.copy(radioOn = false)).isEmpty())
     }
+
+    @Test
+    fun `watched frequencies take names, excluded ranges parse`() {
+        val text = "154.4300 County fire\n155.475, 460.250\n851.0125 mhz Sheriff dispatch"
+        assertEquals(listOf(154_430_000L, 155_475_000L, 460_250_000L, 851_012_500L), RfText.frequencies(text))
+        assertEquals(mapOf(154_430_000L to "County fire", 851_012_500L to "Sheriff dispatch"), RfText.names(text))
+        assertEquals(listOf(809_500_000L..810_000_000L, 462_000_000L..469_000_000L), RfText.ranges("809.5-810 utility\n469 to 462 business\njunk"))
+    }
+
+    @Test
+    fun `closer and moving away`() {
+        RadioTrend.clear()
+        assertEquals(RadioTrend.Trend.SAME, RadioTrend.update("b", 15.0, 0))
+        assertEquals(RadioTrend.Trend.CLOSER, RadioTrend.update("b", 22.0, 10_000))
+        assertEquals(RadioTrend.Trend.AWAY, RadioTrend.update("b", 15.0, 20_000))
+        assertEquals(RadioTrend.Trend.SAME, RadioTrend.update("b", 30.0, 500_000)) // too long ago to compare
+    }
+
+    @Test
+    fun `a handset's time-slot rhythm is told from a steady carrier`() {
+        val g = 2.0
+        // 64 ms: on for ~28 ms (14 steps) in a 60 ms frame at +30 dB, else noise.
+        val handset = FloatArray(32) { if (it in 4 until 18) 30f else 1f }
+        val carrier = FloatArray(32) { 30f }
+        assertTrue(SlotRhythm.isHandset(handset, g))
+        assertFalse(SlotRhythm.isHandset(carrier, g))
+    }
+
+    @Test
+    fun `FirstNet band uses wide channels and still steps cleanly`() {
+        val seen = HashMap<Long, Int>()
+        for (c in analyzer.steps(Bands.FIRSTNET)) analyzer.channelPowers(noise(3), c, Bands.FIRSTNET).keys.forEach { seen.merge(it, 1, Int::plus) }
+        assertTrue(seen.values.all { it == 1 })
+        assertTrue(seen.keys.all { (it - Bands.FIRSTNET.loHz - 100_000) % 200_000 == 0L })
+    }
 }

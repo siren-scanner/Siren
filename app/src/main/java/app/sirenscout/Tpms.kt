@@ -86,10 +86,7 @@ object Tpms {
             while (i < n && i - lastHigh < MAX_GAP) { if (mag[i] >= floor * BURST_FACTOR) lastHigh = i; i++ }
             val end = lastHigh + 1
             // A burst that ended within the part the previous call covered was reported then.
-            if (end - start >= MIN_BURST && end > skipEndingBefore) {
-                RadioStats.tireBursts.incrementAndGet()
-                frames += burst(re, im, mag, floor, start, end)
-            }
+            if (end - start >= MIN_BURST && end > skipEndingBefore) frames += burst(re, im, mag, floor, start, end)
         }
         return frames
     }
@@ -244,13 +241,14 @@ class TireWatch(
      * Records hearing [id]. Returns the sensor when it was just confirmed (to list it), and a
      * [Follow] when its car has now stayed with you long enough.
      */
-    fun heard(id: String, now: Long, lat: Double?, lon: Double?, odometerM: Double): Pair<Sensor?, Follow?> {
+    /** [verified]: the message passed its make's checksum, so once is enough (noise can't do that). */
+    fun heard(id: String, now: Long, lat: Double?, lon: Double?, odometerM: Double, verified: Boolean = false): Pair<Sensor?, Follow?> {
         val s = sensors.getOrPut(id) { Sensor(id, now, now, 0, odometerM, odometerM) }
-        if (now - s.lastSeen > FORGET_MS) { sensors.remove(id); return heard(id, now, lat, lon, odometerM) }
+        if (now - s.lastSeen > FORGET_MS) { sensors.remove(id); return heard(id, now, lat, lon, odometerM, verified) }
         s.hits++; s.lastSeen = now; s.lastOdometerM = odometerM
         if (lat != null && lon != null) s.cells += cell(lat, lon)
         var newlyConfirmed: Sensor? = null
-        if (!s.confirmed && s.hits >= 2) {
+        if (!s.confirmed && (s.hits >= 2 || verified)) {
             s.confirmed = true
             newlyConfirmed = s
             // Heard in this session's first minutes: maybe your own car (counted once per session).

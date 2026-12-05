@@ -14,6 +14,8 @@ object RadioStats {
     val connects = AtomicInteger()
     val dropouts = AtomicInteger()
     val bandHits = AtomicInteger()
+    /** Band hits with a time-slot handset's rhythm. */
+    val handsetHits = AtomicInteger()
     /** Sweeps where several channels jumped at once by a small amount: electrical noise, not radios. */
     val interferenceSweeps = AtomicInteger()
     /** Channels lit for minutes on end and learned as background (frequency in Hz -> times). */
@@ -27,7 +29,7 @@ object RadioStats {
     @Volatile var lastError: String? = null
 
     fun reset(now: Long = System.currentTimeMillis()) {
-        listOf(sweeps, savingSweeps, connects, dropouts, bandHits, interferenceSweeps, tireBursts, tireFrames, tireSensors).forEach { it.set(0) }
+        listOf(sweeps, savingSweeps, connects, dropouts, bandHits, handsetHits, interferenceSweeps, tireBursts, tireFrames, tireSensors).forEach { it.set(0) }
         steadyChannels.clear()
         movingMs.set(0)
         startedAt = now
@@ -110,5 +112,34 @@ object RadioCheck {
         appendLine("Band hits ${s.bandHits}; interference sweeps ${s.interferenceSweeps}; steady channels ${s.steadyChannels.entries.joinToString { "%.4f MHz x%d".format(it.key / 1e6, it.value) }.ifEmpty { "none" }}")
         appendLine("Tires: bursts ${s.tireBursts}, frames ${s.tireFrames}, sensors ${s.tireSensors}")
         s.lastError?.let { appendLine("Last radio error: $it") }
+    }
+}
+
+/**
+ * Closer / moving away, per band: a hit 6 dB stronger than the last one (within 2 minutes) is
+ * getting closer, 6 dB weaker is moving away. A rough guide only (after RF Sentinel's trend calls).
+ */
+object RadioTrend {
+    enum class Trend(val label: String, val sentence: String) {
+        SAME("", ""),
+        CLOSER(" · closer", "Stronger than a moment ago: getting closer"),
+        AWAY(" · moving away", "Weaker than a moment ago: moving away"),
+    }
+
+    private const val STEP_DB = 6.0
+    private const val WINDOW_MS = 120_000L
+    private val last = HashMap<String, Pair<Long, Double>>()
+
+    @Synchronized fun clear() = last.clear()
+
+    @Synchronized fun update(key: String, aboveDb: Double, now: Long): Trend {
+        val prev = last[key]
+        last[key] = now to aboveDb
+        if (prev == null || now - prev.first > WINDOW_MS) return Trend.SAME
+        return when {
+            aboveDb - prev.second >= STEP_DB -> Trend.CLOSER
+            prev.second - aboveDb >= STEP_DB -> Trend.AWAY
+            else -> Trend.SAME
+        }
     }
 }

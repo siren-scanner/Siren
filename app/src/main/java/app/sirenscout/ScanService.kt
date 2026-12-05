@@ -532,6 +532,8 @@ class ScanService : Service() {
             }
             return
         }
+        val names = prefs.frequencyNames()
+        RadioTrend.clear()
         val monitor = RtlTcpMonitor(
             host = prefs.rtlHost,
             port = prefs.rtlPort,
@@ -540,7 +542,8 @@ class ScanService : Service() {
             thresholdDb = prefs.rfThresholdDb,
             onStatus = { s -> Detections.setStatus { it.copy(rf = s) } },
             onCarrier = { hz, level, above ->
-                val id = "%.4f MHz".format(Locale.US, hz / 1e6)
+                val name = names[hz]
+                val id = "%.4f MHz".format(Locale.US, hz / 1e6) + (name?.let { " · $it" } ?: "")
                 val detail = "carrier +%.1f dB over noise floor".format(Locale.US, above)
                 if (!Hidden.rules.value.hides(Source.RF, id, null)) {
                     Detections.record(
@@ -554,7 +557,7 @@ class ScanService : Service() {
             bandThresholdDb = prefs.bandThresholdDb,
             bandThresholdNow = { prefs.bandThresholdDb },
             tireSensors = prefs.tireSensors,
-            onTireFrame = ::onTireFrame,
+            onTireReading = ::onTireReading,
             // On battery and parked for a couple of minutes: lighter radio sweeps (the dongle is a big draw).
             saving = { !AutoTune.isCharging(this) && System.currentTimeMillis() - lastMovingAt > PARKED_FOR_SAVING_MS },
             // The built-in driver serves a plugged-in dongle on localhost (else the driver app does).
@@ -564,19 +567,28 @@ class ScanService : Service() {
                 else null
             },
             handshake = { if (prefs.isLocalSdr && SdrDriver.running) SdrDriver.token else null },
-            onBandHit = { band, hit ->
+            onBandHit = { band, hit, handset ->
                 // One entry per band: trunked systems hop channels between calls, so per-channel
                 // entries would turn one conversation into a stream of separate alerts.
                 val mhz = "%.4f MHz".format(Locale.US, hit.channelHz / 1e6)
+                val trend = RadioTrend.update(band.id, hit.aboveDb, System.currentTimeMillis())
+                val what = when {
+                    band.cellular -> "a cellular modem or phone on the public-safety network"
+                    handset -> "a handheld or car radio (its time-slot rhythm, DMR / P25 Phase 2)"
+                    else -> "a radio"
+                }
                 if (!Hidden.rules.value.hides(Source.RF, band.label, null)) {
                     Detections.record(
-                        Source.RF, band.label, "$mhz · +%.0f dB".format(Locale.US, hit.aboveDb),
+                        Source.RF, band.label,
+                        "$mhz · +%.0f dB".format(Locale.US, hit.aboveDb) + (if (handset) " · handset" else "") + trend.label,
                         hit.levelDb.roundToInt(), band.signature,
                         alertEligible = true, location = currentLocation(),
-                        reason = "Transmission on $mhz, %.0f dB above that channel's usual level, in a band only radios transmit on".format(Locale.US, hit.aboveDb),
+                        reason = "Transmission on $mhz, %.0f dB above that channel's usual level: $what".format(Locale.US, hit.aboveDb) +
+                            (if (trend != RadioTrend.Trend.SAME) ". ${trend.sentence}" else ""),
                     )?.let(::alert)
                 }
             },
+            excludedHz = prefs.excludedRanges(),
         )
         scope.launch { monitor.run() }
     }
@@ -589,24 +601,27 @@ class ScanService : Service() {
 
     /** A tire-sensor message heard on 315 MHz (called from the radio thread). */
     @Synchronized
-    private fun onTireFrame(frame: Tpms.Frame) {
+    private fun onTireReading(r: TpmsDecode.Reading) {
         RadioStats.tireFrames.incrementAndGet()
         val now = System.currentTimeMillis()
         val loc = currentLocation()
+        val key = "${r.protocol} ${r.id}"
         val before = TireStarts.map(this).toMap()
-        val (confirmed, follow) = tireWatch.heard(frame.id, now, loc?.latitude, loc?.longitude, odometer.meters)
+        // A decoded message passed its make's checksum: one is enough to count the sensor.
+        val (confirmed, follow) = tireWatch.heard(key, now, loc?.latitude, loc?.longitude, odometer.meters, verified = true)
         if (TireStarts.map(this) != before) TireStarts.save(this)
-        val sensor = tireWatch.sensors[frame.id] ?: return
+        val sensor = tireWatch.sensors[key] ?: return
         if (!sensor.confirmed) return
         RadioStats.tireSensors.set(tireWatch.sensors.values.count { it.confirmed })
-        val id = "Tire sensor ${frame.id}"
+        val id = "Tire sensor $key"
         if (Hidden.rules.value.hides(Source.RF, id, null)) return
-        val own = tireWatch.isOwn(frame.id)
+        val own = tireWatch.isOwn(key)
+        val psi = r.kpa?.let { " · %.0f psi".format(Locale.US, it / 6.894757) }.orEmpty()
         Detections.record(
-            Source.RF, id, if (own) "Your car's tire sensor" else "Car tire sensor (315 MHz)", frame.levelDb.roundToInt(), null,
-            alertEligible = false, location = loc, guess = "Tire-pressure sensor · 315 MHz", odometerM = odometer.meters,
+            Source.RF, id, if (own) "Your car's tire sensor" else "Car tire sensor (${r.protocol})", 0, null,
+            alertEligible = false, location = loc, guess = "Tire-pressure sensor · 315 MHz$psi", odometerM = odometer.meters,
         )
-        if (confirmed != null) AppLog.i("Tire sensor heard: ${frame.id}${if (own) " (your car)" else ""}")
+        if (confirmed != null) AppLog.i("Tire sensor heard: ${r.protocol}${if (own) " (your car)" else ""}")
         follow?.let { f ->
             val d = Detections.items.value["RF|$id"] ?: return@let
             val miles = formatShortDistance(f.distanceM)

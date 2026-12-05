@@ -210,8 +210,11 @@ private const val SIREN_FACTS = """
 - Alert line: how far above the usual level counts (Settings > Radio). 15 dB is recommended; lower causes false alerts. It has nothing to do with tire sensors.
 - Channels lit for minutes on end are ignored as interference. Electrical noise from chargers, cables or rear-window heater lines can lift many channels at once; keep the antenna away from them.
 - Antenna: for police radio set each dipole arm to 8.8 cm (3.5 in); for tire sensors 22.6 cm (8.9 in); a wideband scanner antenna covers both. Mount it upright, high, ideally outside or on clear glass. Settings > Radio > Setup guide has diagrams.
-- Tire sensors (315 MHz) let Siren spot the same car following you. Other cars' sensors only transmit while driving, about once a minute, so it takes several minutes in traffic. Teslas from 2021 on and some newer cars use Bluetooth tire sensors that don't show on 315 MHz.
+- Tire sensors (315 MHz) let Siren spot the same car following you. Siren decodes the common makes exactly (Ford, Toyota, Schrader for GM / Chrysler / Subaru / Nissan / BMW, Hyundai / Kia, Citroen / Peugeot) and can show their pressure. Other cars' sensors only transmit while driving, about once a minute, so it takes several minutes in traffic. Teslas from 2021 on and some newer cars use Bluetooth tire sensors that don't show on 315 MHz.
 - Battery: the dongle draws a lot of power. Parked on battery, Siren sweeps more lightly and skips tire sensors. Phones can't charge through the port the dongle uses; use wireless charging or a charge-through OTG adapter.
 - Only one app can use the dongle at a time.
+- A radio hit marked "handset" had the on/off time-slot rhythm of a handheld or car radio (DMR, P25 Phase 2), not a tower. "Closer" / "moving away" compare it with the last hit on that band.
+- FirstNet cellular (optional band, 788-798 MHz) spots a modem or phone on the public-safety LTE network close by; AT&T phones can use it too.
+- Watched frequencies can have names ("154.4300 County fire"); "Never report these ranges" hides a nearby business or utility system.
 - Radio check-up (Settings > Radio) shows what the radio did and suggests settings. Send problem report (Settings > Help & diagnostics) makes a short private report for the developer.
 """

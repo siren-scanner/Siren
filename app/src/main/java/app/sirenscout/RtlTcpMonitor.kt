@@ -51,6 +51,9 @@ class RtlTcpMonitor(
      * which parked cars around you rarely send anyway.
      */
     private val saving: () -> Boolean = { false },
+    /** Listen for aircraft on 1090 MHz this round (read every round: the source can switch any time). */
+    private val aircraft: () -> Boolean = { false },
+    private val onAircraftFrame: (ModeS.Frame) -> Unit = {},
     /**
      * Before each connection attempt: (re)starts a local driver if needed and returns why it can't
      * run (shown as the status), else null. Lets a dongle that dropped out come back by itself.
@@ -213,6 +216,33 @@ class RtlTcpMonitor(
                 RadioStats.tireGainTenths = TIRE_GAINS[tireGain]
                 if (demod.peakDb > RadioStats.tirePeakDb) RadioStats.tirePeakDb = demod.peakDb
             }
+            // Aircraft (ADS-B / Mode S) on 1090 MHz: needs 2.4 MS/s and full gain, then back to the bands' settings.
+            if (aircraft()) {
+                command(CMD_SAMPLE_RATE, ModeS.SAMPLE_RATE)
+                command(CMD_FREQ, ModeS.FREQ_HZ.toInt())
+                command(CMD_GAIN, TIRE_GAINS.last())
+                input.readFully(ByteArray(ADSB_SETTLE_BYTES))
+                val buf = ByteArray(ADSB_XFER)
+                val mag = IntArray(ADSB_XFER / 2 + ModeS.OVERLAP)
+                val frames = ArrayList<ModeS.Frame>()
+                val demod = ModeS.Demod()
+                var have = 0
+                repeat(ADSB_CHUNKS) {
+                    input.readFully(buf)
+                    ModeS.magnitudes(buf, ADSB_XFER / 2, mag, have)
+                    val total = have + ADSB_XFER / 2
+                    demod.scan(mag, total, frames)
+                    System.arraycopy(mag, total - ModeS.OVERLAP, mag, 0, ModeS.OVERLAP)
+                    have = ModeS.OVERLAP
+                }
+                frames.forEach(onAircraftFrame)
+                LocalAdsb.listenedAt = System.currentTimeMillis()
+                RadioStats.aircraftMessages.addAndGet(frames.size)
+                sweepBytes += ADSB_SETTLE_BYTES + ADSB_XFER.toLong() * ADSB_CHUNKS + SETTLE_BYTES
+                command(CMD_SAMPLE_RATE, SAMPLE_RATE)
+                command(CMD_GAIN, gainTenthsDb)
+                input.readFully(settle)
+            }
             sweeps++
             sweepsDone = sweeps
             val took = System.currentTimeMillis() - sweepStart
@@ -301,6 +331,10 @@ class RtlTcpMonitor(
         /** 0.5 s each: 5 s of listening per round (sensors send about every 15-60 s while driving). */
         private const val TIRE_LISTEN_CHUNKS = 10
         private const val TPMS_HZ = 315_000_000L
+        /** Aircraft turn: ~3 s at 2.4 MS/s, in ~55 ms reads, after ~50 ms settling. */
+        private const val ADSB_XFER = 262_144
+        private const val ADSB_CHUNKS = 55
+        private const val ADSB_SETTLE_BYTES = 245_760
         /** The R820T tuner's gain steps (tenths of a dB), highest last. */
         private val TIRE_GAINS = intArrayOf(0, 9, 14, 27, 37, 77, 87, 125, 144, 157, 166, 197, 207, 229, 254, 280, 297,
             328, 338, 364, 372, 386, 402, 421, 434, 439, 445, 480, 496)

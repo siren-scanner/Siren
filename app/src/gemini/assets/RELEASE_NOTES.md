@@ -2,6 +2,9 @@
 
 Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano AI and Google Play services (for the "turn on location" prompt). It needs a phone with Gemini Nano through Android AICore (for example Pixel 9 and 10); Settings > On-device AI says whether yours is supported. Everything runs on the phone; nothing is sent anywhere. It installs next to the regular open-source Siren. Newest first.
 
+## 2.0.5 · Dec 6, 2026
+- Police aircraft from your own radio dongle (Settings > Aircraft, drones & radio > Aircraft from): it listens on 1090 MHz (ADS-B / Mode S) with no internet. Automatic (the default) uses the online feed and switches to the dongle when there's no connection; or choose online only or dongle only. The dongle hears aircraft within your antenna's reach, takes turns with the police bands and tire sensors, and lists aircraft it can't place as "position unknown". (Decoder from RF Sentinel, after dump1090.)
+
 ## 2.0.4 · Dec 5, 2026
 - Tire sensors: the radio now listens at the tuner's top gain on 315 MHz (stepping down if it overloads), since other cars' sensors are faint; the problem report shows the dongle's data rate, time spent listening, tire gain and strongest burst.
 - Fixed: false "radio transmitting nearby" alerts on the same few channels (799.79, 806.79, 813.19, 821.79 MHz...). Channels on the seam between two tuning steps were measured twice, and the partial reading made the whole one look like a transmission every sweep.

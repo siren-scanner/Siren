@@ -140,6 +140,28 @@ object AirWatch {
         }
     }
 
+    /**
+     * Listed aircraft the dongle heard but whose position it doesn't know (no ADS-B position, or
+     * Mode S only): shown without a place, no alert - "somewhere within the antenna's reach".
+     */
+    fun onHeardWithoutPosition(heard: List<Triple<String, Int?, Adsb.Registration>>, now: Long = System.currentTimeMillis()) {
+        val updated = heard.map { (hex, alt, reg) ->
+            val key = "aircraft|$hex"
+            AirContact(
+                key = key,
+                kind = if (reg.police) AirContact.Kind.AIRCRAFT else AirContact.Kind.POSSIBLE_AIRCRAFT,
+                title = reg.owner,
+                detail = listOfNotNull(reg.model.ifEmpty { null }, reg.tail, "position unknown - heard by your dongle, within its reach").joinToString(" · "),
+                lat = null, lon = null,
+                altitudeText = alt?.let { "%,d ft".format(it) },
+                speedMs = null, headingDeg = null,
+                firstSeen = _contacts.value[key]?.firstSeen ?: now,
+                lastSeen = now,
+            )
+        }
+        if (updated.isNotEmpty()) _contacts.update { it + updated.associateBy { c -> c.key } }
+    }
+
     @Synchronized
     fun prune(now: Long = System.currentTimeMillis()) {
         _contacts.update { all ->

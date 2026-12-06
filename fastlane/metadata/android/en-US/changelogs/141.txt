@@ -1,0 +1,1 @@
+Police aircraft from your own radio dongle (1090 MHz, no internet), automatic when offline. Exact tire-sensor decoders at top gain. Fixed false radio alerts. Radio check-up and Send problem report.

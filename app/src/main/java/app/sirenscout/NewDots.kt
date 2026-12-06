@@ -27,7 +27,7 @@ object NewDots {
     val NEW_SINCE = mapOf(
         "APPEARANCE" to 135, // 1.1.33 themes, driving view
         "ALERTS" to 130,   // 1.1.10 Sound/Notify per alert, 1.1.13 speak alerts, 1.1.14 snooze length, 1.1.19 floating bubble, 1.1.28 glasses / skimmers split
-        "AIR" to 120,      // 1.1.18 drones over Wi-Fi Aware
+        "AIR" to 141,      // 1.1.18 drones over Wi-Fi Aware, 2.0.5 aircraft from the radio dongle
         "RADIO" to 139,    // 2.0.2 receiver setup guide, 2.0.3 radio check-up
         "HELP" to 139,     // 2.0.3 send problem report, Ask Siren
         "CAR" to 118,      // 1.1.16 start in the car

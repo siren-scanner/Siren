@@ -534,6 +534,7 @@ class ScanService : Service() {
         }
         val names = prefs.frequencyNames()
         RadioTrend.clear()
+        LocalAdsb.clear()
         val monitor = RtlTcpMonitor(
             host = prefs.rtlHost,
             port = prefs.rtlPort,
@@ -559,6 +560,8 @@ class ScanService : Service() {
             tireSensors = prefs.tireSensors,
             onTireReading = ::onTireReading,
             // On battery and parked for a couple of minutes: lighter radio sweeps (the dongle is a big draw).
+            aircraft = { prefs.airAircraft && (prefs.airSource == "dongle" || (prefs.airSource == "auto" && aircraftFailures > 0)) },
+            onAircraftFrame = { f -> val me = recentLocation(); LocalAdsb.add(f, System.currentTimeMillis(), me?.latitude, me?.longitude) },
             saving = { !AutoTune.isCharging(this) && System.currentTimeMillis() - lastMovingAt > PARKED_FOR_SAVING_MS },
             // The built-in driver serves a plugged-in dongle on localhost (else the driver app does).
             // Checked before every connection, so a dongle that dropped out (a loose cable) comes back.
@@ -1097,6 +1100,26 @@ class ScanService : Service() {
 
     private var aircraftFailures = 0
 
+    /** Police aircraft from what the phone's own dongle heard on 1090 MHz. */
+    private suspend fun localAircraft(lat: Double, lon: Double, clock: java.time.LocalTime) {
+        val now = System.currentTimeMillis()
+        LocalAdsb.prune(now)
+        if (LocalAdsb.listenedAt == 0L) {
+            AirWatch.feedStatus.value = if (AutoTune.rfEnabled(this, prefs)) "Waiting for the radio dongle's first aircraft turn…"
+            else "Aircraft from the dongle need the radio dongle plugged in and the radio on."
+            return
+        }
+        val reg = Adsb.registrations(this)
+        val found = LocalAdsb.located(now).map { it to reg[it.hex] }
+        val noPosition = LocalAdsb.unlocated(now)
+        val policeNoPos = noPosition.mapNotNull { (hex, alt) -> reg[hex]?.let { Triple(hex, alt, it) } }
+        val police = found.count { it.second?.police == true } + policeNoPos.count { it.third.police }
+        AirWatch.feedStatus.value = "Heard by your dongle at $clock: ${found.size} aircraft with a position, ${noPosition.size} without - $police law enforcement. No internet used."
+        AirWatch.onAircraft(found, lat, lon, prefs.airAlertMiles * 1609.34, prefs.airShowAll)
+            .forEach { withContext(Dispatchers.Main) { notifyAir(it) } }
+        AirWatch.onHeardWithoutPosition(policeNoPos, now)
+    }
+
     /** Asks the ADS-B feed for law-enforcement aircraft around you every so often, while that's on. */
     private fun startAircraft() = scope.launch(Dispatchers.IO) {
         while (isActive) {
@@ -1105,6 +1128,8 @@ class ScanService : Service() {
             when {
                 !prefs.airAircraft -> AirWatch.feedStatus.value = "Police aircraft check is off (Settings > Aircraft, drones & radio)."
                 me == null -> AirWatch.feedStatus.value = "Waiting for a location fix before checking for police aircraft."
+                // Own dongle only: no internet used at all.
+                prefs.airSource == "dongle" -> localAircraft(me.latitude, me.longitude, clock)
                 // A lookup can stall (a connection opened as Wi-Fi comes up); give up after a minute
                 // rather than leave the check stuck for good.
                 else -> runCatching {
@@ -1122,6 +1147,8 @@ class ScanService : Service() {
                         aircraftFailures++
                         val why = it.message?.takeIf { m -> m.isNotBlank() }?.let { m -> "${it.javaClass.simpleName}: $m" } ?: it.javaClass.simpleName
                         AirWatch.feedStatus.value = "Couldn't reach the aircraft feed at $clock ($why). Is mobile data on?"
+                        // Automatic: the dongle takes over while the feed is down.
+                        if (prefs.airSource == "auto" && LocalAdsb.listenedAt > 0) localAircraft(me.latitude, me.longitude, clock)
                         // Every failure while it's down is the same news: log the first and then every tenth.
                         if (aircraftFailures == 1 || aircraftFailures % 10 == 0) AppLog.w("Police aircraft feed ($aircraftFailures in a row): $why")
                     }

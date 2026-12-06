@@ -311,6 +311,14 @@ class Prefs(context: Context) {
      * maintainer's own builds (Siren, Siren Test); opt-in in the public edition, which links to its
      * project page (REPO_URL), since it fetches from the internet.
      */
+    /**
+     * Where police aircraft come from: "online" (the adsb.lol feed), "dongle" (the phone's own radio
+     * dongle on 1090 MHz, no internet) or "auto" (online, and the dongle whenever the feed can't be reached).
+     */
+    var airSource: String
+        get() = sp.getString("air_source", "auto") ?: "auto"
+        set(v) = sp.edit().putString("air_source", v).apply()
+
     var airAircraft: Boolean
         get() = sp.getBoolean("air_aircraft", BuildConfig.REPO_URL.isEmpty())
         set(v) = sp.edit().putBoolean("air_aircraft", v).apply()

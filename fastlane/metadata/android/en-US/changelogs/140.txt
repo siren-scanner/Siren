@@ -1,1 +1,0 @@
-Fixed false radio alerts. Exact tire-sensor decoders for common makes. Radio hits show handset and closer / moving away. Optional FirstNet band, named frequencies, excluded ranges. Radio check-up and Send problem report.

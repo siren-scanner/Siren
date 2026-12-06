@@ -652,8 +652,8 @@ private fun Credits() {
     Text(
         (if (BuildConfig.AUTHOR.isNotEmpty()) "Siren was created by ${BuildConfig.AUTHOR} and built with Claude, Anthropic's AI assistant."
         else "Siren was built with Claude, Anthropic's AI assistant.") +
-            " Maps © OpenStreetMap contributors. Tire-sensor decoders and radio time-slot detection from RF Sentinel " +
-            "(GPL-3.0), whose tire decoders follow rtl_433 (GPL-2.0-or-later).",
+            " Maps © OpenStreetMap contributors. Tire-sensor and aircraft (Mode S) decoders and radio time-slot detection from RF Sentinel " +
+            "(GPL-3.0), after rtl_433 and dump1090.",
         style = MaterialTheme.typography.bodySmall, color = Muted,
     )
 }
@@ -694,7 +694,7 @@ private fun AirSettings() {
     }
     HorizontalDivider()
     SettingRow(
-        "Police aircraft (online)",
+        "Police aircraft",
         "Checks the free community ADS-B feed at adsb.lol every 30 seconds for helicopters and planes registered to police, " +
             "sheriffs, state patrols and federal law enforcement, plus city, county and state government aircraft (shown as " +
             "possible police or first responder). Needs a data connection; the feed is only told your area, " +
@@ -702,6 +702,28 @@ private fun AirSettings() {
         aircraft,
     ) { aircraft = it; prefs.airAircraft = it }
     if (aircraft) {
+        var source by remember { mutableStateOf(prefs.airSource) }
+        Text("Aircraft from", style = MaterialTheme.typography.titleSmall)
+        listOf(
+            "auto" to "Automatic: online, and the radio dongle when there's no internet",
+            "online" to "Online feed only",
+            "dongle" to "Radio dongle only (1090 MHz, no internet used)",
+        ).forEach { (key, label) ->
+            Row(
+                Modifier.fillMaxWidth().clickable { source = key; prefs.airSource = key },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.RadioButton(selected = source == key, onClick = { source = key; prefs.airSource = key })
+                Text(label)
+            }
+        }
+        Text(
+            "The dongle hears aircraft within reach of your antenna (about 5-15 mi for low helicopters from a car, farther for high planes), " +
+                "updates about every 15 seconds and needs no data. It takes turns with the police bands and tire sensors, so each gets a little less " +
+                "time. Short antenna arms (about 2.75 in / 6.9 cm each) or a wideband antenna work best on 1090 MHz. Aircraft without an ADS-B " +
+                "position are listed as \"position unknown\".",
+            style = MaterialTheme.typography.bodySmall, color = Muted,
+        )
         Text("Alert within %.0f %s".format(miles * unit, if (usesMiles()) "mi" else "km"))
         Slider(
             value = miles, valueRange = 1f..20f,

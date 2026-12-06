@@ -23,6 +23,8 @@ object RadioStats {
     val tireBursts = AtomicInteger()
     val tireFrames = AtomicInteger()
     val tireSensors = AtomicInteger()
+    /** Aircraft messages decoded by the dongle on 1090 MHz. */
+    val aircraftMessages = AtomicInteger()
     /** Time actually spent listening on 315 MHz, the strongest burst over the noise, and the tire gain in use. */
     val tireListenMs = AtomicLong()
     @Volatile var tirePeakDb = 0.0
@@ -38,7 +40,7 @@ object RadioStats {
     @Volatile var lastError: String? = null
 
     fun reset(now: Long = System.currentTimeMillis()) {
-        listOf(sweeps, savingSweeps, connects, dropouts, bandHits, handsetHits, interferenceSweeps, tireBursts, tireFrames, tireSensors).forEach { it.set(0) }
+        listOf(sweeps, savingSweeps, connects, dropouts, bandHits, handsetHits, aircraftMessages, interferenceSweeps, tireBursts, tireFrames, tireSensors).forEach { it.set(0) }
         steadyChannels.clear()
         movingMs.set(0)
         tireListenMs.set(0); tirePeakDb = 0.0; tireGainTenths = 0; dataRateKbps = 0; connectedMs.set(0); connectedBeforeMs = 0
@@ -128,6 +130,7 @@ object RadioCheck {
         appendLine("Scan %.0f min, moving %.0f min; sweeps ${s.sweeps} (${s.savingSweeps} battery-saving); connects ${s.connects}, dropouts ${s.dropouts}".format(s.minutes, s.movingMinutes))
         appendLine("Band hits ${s.bandHits}; interference sweeps ${s.interferenceSweeps}; steady channels ${s.steadyChannels.entries.joinToString { "%.4f MHz x%d".format(it.key / 1e6, it.value) }.ifEmpty { "none" }}")
         appendLine("Tires: bursts ${s.tireBursts}, frames ${s.tireFrames}, sensors ${s.tireSensors}")
+        appendLine("Aircraft from the dongle: ${RadioStats.aircraftMessages.get()} messages")
         appendLine("Detail: connected %.1f min, data %d kB/s (expect ~2048), 315 MHz listening %.0f s, tire gain %.1f dB, strongest burst %.0f dB".format(
             RadioStats.connectedMs.get() / 60_000.0, RadioStats.dataRateKbps, RadioStats.tireListenMs.get() / 1000.0,
             RadioStats.tireGainTenths / 10.0, RadioStats.tirePeakDb))

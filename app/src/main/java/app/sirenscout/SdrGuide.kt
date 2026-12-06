@@ -74,15 +74,18 @@ fun SdrGuideDialog(onClose: () -> Unit) {
 
                     Step(2, "Set the antenna length")
                     Para(
-                        "An antenna hears best when each arm is a quarter of the wavelength. Siren's two jobs need different lengths, " +
+                        "An antenna hears best when each arm is a quarter of the wavelength. Siren's three jobs need different lengths, " +
                             "so pick by what matters most to you. With the RTL-SDR Blog dipole kit: the short telescopic arms for " +
-                            "police radios, the long arms fully pushed in for tire sensors.",
+                            "police radios and aircraft, the long arms fully pushed in for tire sensors.",
                     )
                     Diagram(230) { m -> dipoles(m) }
                     Bullets(
                         "Police and fire radios (799-824 MHz): each arm about 8.8 cm (3.5 in).",
+                        "Aircraft from the dongle (1090 MHz ADS-B): each arm about 6.9 cm (2.7 in).",
                         "Tire sensors (315 MHz): each arm about 22.6 cm (8.9 in).",
-                        "Not sure? Use 8.8 cm. Tire sensors of cars beside you are still heard, just over a shorter range.",
+                        "Not sure? Use 8.8 cm. Aircraft at 1090 MHz and tire sensors of cars beside you are still heard, just over a shorter range. " +
+                            "If you mostly want aircraft with no internet, use 6.9 cm.",
+                        "A wideband scanner antenna covers all three without changing anything.",
                     )
 
                     Step(3, "Stand it upright")
@@ -231,9 +234,10 @@ private fun DrawScope.dipoles(p: Pair<TextMeasurer, Ink>) {
         label(m, title, Offset(cx + 20.dp.toPx(), top - 14.dp.toPx() + 4.dp.toPx()), k.text, 12, bold = true)
         label(m, sub, Offset(cx + 20.dp.toPx(), bottom + 12.dp.toPx()), k.muted, 11)
     }
-    // Drawn to scale against each other: 8.8 cm vs 22.6 cm.
-    dipole(w * 0.22f, 8.8f / 22.6f, "Police / fire radios", "799-824 MHz", "8.8 cm")
-    dipole(w * 0.66f, 1f, "Tire sensors", "315 MHz", "22.6 cm")
+    // Drawn to scale against each other: 8.8 cm, 6.9 cm and 22.6 cm.
+    dipole(w * 0.10f, 8.8f / 22.6f, "Police radios", "799-824 MHz", "8.8 cm")
+    dipole(w * 0.40f, 6.9f / 22.6f, "Aircraft", "1090 MHz", "6.9 cm")
+    dipole(w * 0.70f, 1f, "Tire sensors", "315 MHz", "22.6 cm")
 }
 
 /** Upright (right) vs flat (wrong). */

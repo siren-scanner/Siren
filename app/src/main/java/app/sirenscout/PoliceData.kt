@@ -156,7 +156,7 @@ object PoliceData {
         return List(arr.length()) { arr.getJSONObject(it) }.mapNotNull { f ->
             runCatching {
                 val type = f.optString("type")
-                if (type != "socrata" && type != "arcgis") return@mapNotNull null // kinds Siren can't read yet
+                if (type != "socrata" && type != "arcgis" && type != "jaxsheriff") return@mapNotNull null // kinds Siren can't read yet
                 Feed(
                     id = f.getString("id"),
                     name = f.getString("name"),
@@ -396,7 +396,34 @@ object PoliceData {
         return pts to period
     }
 
-    internal fun downloadLiveRows(feed: Feed) = JSONArray(socrata(feed.domain, feed.datasets.first(), mapOf("\$limit" to "2000")))
+    internal fun downloadLiveRows(feed: Feed): JSONArray = when (feed.type) {
+        "jaxsheriff" -> jaxCalls(get(feed.url ?: "https://callsforservice.jaxsheriff.org/Default"), java.time.ZonedDateTime.now(java.time.ZoneId.of(feed.timezone ?: "America/New_York")))
+        else -> JSONArray(socrata(feed.domain, feed.datasets.first(), mapOf("\$limit" to "2000")))
+    }
+
+    /**
+     * Jacksonville Sheriff's Office "completed dispatched calls" page (an HTML table, newest first):
+     * rows from the last [JAX_RECENT_MIN] minutes as incident_number / time / block / type.
+     */
+    internal fun jaxCalls(html: String, now: java.time.ZonedDateTime): JSONArray {
+        val out = JSONArray()
+        val row = Regex("(?s)<tr class='[^']*'>(.*?)</tr>")
+        fun cell(r: String, name: String) = Regex("(?s)id=\"[^\"]*_${name}_\\d+\"[^>]*>([^<]*)<").find(r)?.groupValues?.get(1)
+            ?.replace("&amp;", "&")?.replace("&#39;", "'")?.replace("&quot;", "\"")?.replace("&lt;", "<")?.replace("&gt;", ">")?.trim()?.takeIf { it.isNotEmpty() }
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+        for (m in row.findAll(html)) {
+            val r = m.groupValues[1]
+            val at = Regex("datetime='([^']+)'").find(r)?.groupValues?.get(1)
+                ?.let { runCatching { java.time.LocalDateTime.parse(it, fmt).atZone(now.zone) }.getOrNull() } ?: continue
+            if (java.time.Duration.between(at, now).toMinutes() > JAX_RECENT_MIN) continue
+            val block = cell(r, "lnkAddress") ?: continue
+            out.put(JSONObject().put("incident_number", cell(r, "lblIncidentNbr") ?: "").put("time", "%02d:%02d".format(at.hour, at.minute))
+                .put("block", block).put("type", cell(r, "lblDescription") ?: "Police call").put("status", "completed"))
+        }
+        return out
+    }
+
+    private const val JAX_RECENT_MIN = 180L
 
     private fun fetchLive(context: Context, feed: Feed) {
         val rows = downloadLiveRows(feed)
@@ -418,7 +445,8 @@ object PoliceData {
             )
         }
         _live.value = _live.value + (feed.id to calls)
-        setStatus(feed.id, "${calls.size} of ${rows.length()} active calls on the map · updated just now")
+        val what = if (feed.type == "jaxsheriff") "calls from the last 3 hours" else "active calls"
+        setStatus(feed.id, "${calls.size} of ${rows.length()} $what on the map · updated just now")
     }
 
     /** "5600 Military Pkwy" from the feed's address fields. */

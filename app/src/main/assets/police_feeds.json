@@ -50,6 +50,26 @@
       "sourceUrl": "https://www.dallasopendata.com/d/9fxf-t2tr"
     },
     {
+      "id": "jacksonville-live",
+      "name": "Jacksonville Sheriff's Office recent calls",
+      "lat": 30.33,
+      "lon": -81.66,
+      "radiusKm": 45,
+      "type": "jaxsheriff",
+      "url": "https://callsforservice.jaxsheriff.org/Default",
+      "mode": "live",
+      "typeField": "type",
+      "statusField": "status",
+      "timeField": "time",
+      "addressFields": ["block"],
+      "city": "Jacksonville",
+      "state": "FL",
+      "timezone": "America/New_York",
+      "updated": "every few minutes (completed calls, about an hour behind)",
+      "source": "Jacksonville Sheriff's Office - Completed Dispatched Calls for Service",
+      "sourceUrl": "https://callsforservice.jaxsheriff.org/Default"
+    },
+    {
       "id": "utah-crashes",
       "name": "Utah crash reports (UDOT)",
       "type": "arcgis",

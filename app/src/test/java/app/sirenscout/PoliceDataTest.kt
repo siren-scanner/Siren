@@ -14,7 +14,7 @@ class PoliceDataTest {
 
     @Test
     fun `the bundled feed list parses`() {
-        assertEquals(setOf("new-orleans", "dallas-live", "utah-crashes"), feeds.map { it.id }.toSet())
+        assertEquals(setOf("new-orleans", "dallas-live", "jacksonville-live", "utah-crashes"), feeds.map { it.id }.toSet())
         val utah = feeds.first { it.id == "utah-crashes" }
         assertTrue(utah.type == "arcgis" && utah.kind == "crashes" && utah.layers.isNotEmpty())
         assertTrue(utah.covers(41.16, -112.03))     // Roy

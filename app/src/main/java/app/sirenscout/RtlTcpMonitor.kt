@@ -66,6 +66,8 @@ class RtlTcpMonitor(
     }
     /** Sweeps done, also kept across reconnects (a replugged dongle goes straight back to watching). */
     @Volatile private var sweepsDone = 0
+    /** Index into [TIRE_GAINS]; kept across sweeps and reconnects. */
+    @Volatile private var tireGain = TIRE_GAINS.lastIndex
 
     suspend fun run() = withContext(Dispatchers.IO) {
         if (freqsHz.isEmpty() && bands.isEmpty() && !tireSensors) {
@@ -86,7 +88,8 @@ class RtlTcpMonitor(
                     handshake()?.let { socket.getOutputStream().apply { write(it); flush() } }
                     socket.soTimeout = 5000
                     RadioStats.connects.incrementAndGet()
-                    sweeps = session(socket, floors, sweeps)
+                    try { sweeps = session(socket, floors, sweeps) }
+                    finally { RadioStats.connectedBeforeMs = RadioStats.connectedMs.get() }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -124,7 +127,10 @@ class RtlTcpMonitor(
         val settle = ByteArray(SETTLE_BYTES)
         val measure = ByteArray(MEASURE_BYTES)
         var sweeps = maxOf(startSweeps, sweepsDone)
+        val sessionStart = System.currentTimeMillis()
         while (currentCoroutineContext().isActive) {
+            val sweepStart = System.currentTimeMillis()
+            var sweepBytes = 0L
             var busiest = ""
             var busiestAbove = Double.NEGATIVE_INFINITY
             for (i in freqsHz.indices) {
@@ -157,6 +163,7 @@ class RtlTcpMonitor(
                     command(CMD_FREQ, center.toInt())
                     input.readFully(settle)
                     input.readFully(measure)
+                    sweepBytes += SETTLE_BYTES + MEASURE_BYTES
                     floors.update(analyzer.channelPowers(measure, center, band))
                         ?.takeIf { h -> excludedHz.none { h.channelHz in it } }
                         ?.let { h ->
@@ -185,16 +192,32 @@ class RtlTcpMonitor(
                 // Tuned a multiple of the decoder's rate below 315 MHz, so the dongle's centre spike
                 // falls on a null (see TpmsDecode.Demod). Exact decoders per sensor make, with checksums.
                 command(CMD_FREQ, (TPMS_HZ - TpmsDecode.RATE).toInt())
+                // Other cars' sensors are faint (milliwatts, behind a wheel): the tuner's top gain while
+                // listening for them, stepped down when samples clip, then back for the bands (after RF Sentinel).
+                command(CMD_GAIN, TIRE_GAINS[tireGain])
                 input.readFully(settle)
                 val demod = TpmsDecode.Demod(SAMPLE_RATE, TpmsDecode.RATE.toDouble(), onTireReading)
                 val chunk = ByteArray(TIRE_CHUNK_BYTES)
+                val listenStart = System.currentTimeMillis()
+                var clipped = 0L
                 repeat(TIRE_LISTEN_CHUNKS) {
                     input.readFully(chunk)
+                    for (b in chunk) { val v = b.toInt() and 0xFF; if (v == 0 || v == 255) clipped++ }
                     demod.feed(chunk, chunk.size / 2)
                 }
+                sweepBytes += SETTLE_BYTES + TIRE_CHUNK_BYTES.toLong() * TIRE_LISTEN_CHUNKS
+                // More than 1 sample in 200 at the rails: too much gain for what's around, step down.
+                if (clipped * 200 > TIRE_CHUNK_BYTES.toLong() * TIRE_LISTEN_CHUNKS && tireGain > 0) tireGain--
+                command(CMD_GAIN, gainTenthsDb)
+                RadioStats.tireListenMs.addAndGet(System.currentTimeMillis() - listenStart)
+                RadioStats.tireGainTenths = TIRE_GAINS[tireGain]
+                if (demod.peakDb > RadioStats.tirePeakDb) RadioStats.tirePeakDb = demod.peakDb
             }
             sweeps++
             sweepsDone = sweeps
+            val took = System.currentTimeMillis() - sweepStart
+            if (!save && took > 0) RadioStats.dataRateKbps = sweepBytes / took // bytes per ms = kB/s
+            RadioStats.connectedMs.set(RadioStats.connectedBeforeMs + System.currentTimeMillis() - sessionStart)
             RadioStats.sweeps.incrementAndGet()
             if (save) RadioStats.savingSweeps.incrementAndGet()
             if (save) {
@@ -278,6 +301,9 @@ class RtlTcpMonitor(
         /** 0.5 s each: 5 s of listening per round (sensors send about every 15-60 s while driving). */
         private const val TIRE_LISTEN_CHUNKS = 10
         private const val TPMS_HZ = 315_000_000L
+        /** The R820T tuner's gain steps (tenths of a dB), highest last. */
+        private val TIRE_GAINS = intArrayOf(0, 9, 14, 27, 37, 77, 87, 125, 144, 157, 166, 197, 207, 229, 254, 280, 297,
+            328, 338, 364, 372, 386, 402, 421, 434, 439, 445, 480, 496)
 
         // IF_OFFSET_HZ / SAMPLE_RATE = 125/512, so the local oscillator repeats every 512 samples.
         private const val LO_LEN = 512

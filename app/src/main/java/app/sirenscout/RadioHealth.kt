@@ -23,6 +23,15 @@ object RadioStats {
     val tireBursts = AtomicInteger()
     val tireFrames = AtomicInteger()
     val tireSensors = AtomicInteger()
+    /** Time actually spent listening on 315 MHz, the strongest burst over the noise, and the tire gain in use. */
+    val tireListenMs = AtomicLong()
+    @Volatile var tirePeakDb = 0.0
+    @Volatile var tireGainTenths = 0
+    /** How fast the dongle's data came in on the last full-speed sweep (expected ~2048 kB/s). */
+    @Volatile var dataRateKbps = 0L
+    /** Time connected to the dongle this scan. */
+    val connectedMs = AtomicLong()
+    @Volatile var connectedBeforeMs = 0L
     /** Time GPS said the phone was moving faster than walking. */
     val movingMs = AtomicLong()
     @Volatile var startedAt = 0L
@@ -32,6 +41,7 @@ object RadioStats {
         listOf(sweeps, savingSweeps, connects, dropouts, bandHits, handsetHits, interferenceSweeps, tireBursts, tireFrames, tireSensors).forEach { it.set(0) }
         steadyChannels.clear()
         movingMs.set(0)
+        tireListenMs.set(0); tirePeakDb = 0.0; tireGainTenths = 0; dataRateKbps = 0; connectedMs.set(0); connectedBeforeMs = 0
         startedAt = now
         lastError = null
     }
@@ -118,6 +128,9 @@ object RadioCheck {
         appendLine("Scan %.0f min, moving %.0f min; sweeps ${s.sweeps} (${s.savingSweeps} battery-saving); connects ${s.connects}, dropouts ${s.dropouts}".format(s.minutes, s.movingMinutes))
         appendLine("Band hits ${s.bandHits}; interference sweeps ${s.interferenceSweeps}; steady channels ${s.steadyChannels.entries.joinToString { "%.4f MHz x%d".format(it.key / 1e6, it.value) }.ifEmpty { "none" }}")
         appendLine("Tires: bursts ${s.tireBursts}, frames ${s.tireFrames}, sensors ${s.tireSensors}")
+        appendLine("Detail: connected %.1f min, data %d kB/s (expect ~2048), 315 MHz listening %.0f s, tire gain %.1f dB, strongest burst %.0f dB".format(
+            RadioStats.connectedMs.get() / 60_000.0, RadioStats.dataRateKbps, RadioStats.tireListenMs.get() / 1000.0,
+            RadioStats.tireGainTenths / 10.0, RadioStats.tirePeakDb))
         s.lastError?.let { appendLine("Last radio error: $it") }
     }
 }

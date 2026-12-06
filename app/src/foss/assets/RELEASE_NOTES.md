@@ -2,7 +2,8 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
-## 2.0.3 · Dec 5, 2026
+## 2.0.4 · Dec 5, 2026
+- Tire sensors: the radio now listens at the tuner's top gain on 315 MHz (stepping down if it overloads), since other cars' sensors are faint; the problem report shows the dongle's data rate, time spent listening, tire gain and strongest burst.
 - Fixed: false "radio transmitting nearby" alerts on the same few channels (799.79, 806.79, 813.19, 821.79 MHz...). Channels on the seam between two tuning steps were measured twice, and the partial reading made the whole one look like a transmission every sweep.
 - Radio: a channel lit for minutes on end is learned as background, several channels jumping at once by a little is treated as electrical noise, and the alert line can't go below 12 dB (it doesn't affect tire sensors).
 - Radio check-up (Settings > Radio): what the radio did this scan, whether it looks healthy, and one-tap fixes for settings.

@@ -882,8 +882,8 @@ class ScanService : Service() {
     private val locationListener = LocationListener { loc ->
         if (loc.hasSpeed() && loc.speed >= MOVING_MPS) {
             val now = System.currentTimeMillis()
-            // Time moving, for the radio check-up (gaps over 10 s between fixes aren't counted).
-            (now - lastMovingAt).takeIf { it in 1..10_000 }?.let { RadioStats.movingMs.addAndGet(it) }
+            // Time moving, for the radio check-up (fixes can be sparse with the screen off: gaps up to a minute count).
+            (now - lastMovingAt).takeIf { it in 1..60_000 }?.let { RadioStats.movingMs.addAndGet(it) }
             lastMovingAt = now
         }
         if (loc.hasSpeed()) {

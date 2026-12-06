@@ -78,6 +78,8 @@ object PoliceData {
         val kind: String = "stops",
         /** Crime hotspots: "parked" or "night" (see Feed.trigger). */
         val trigger: String? = null,
+        /** Stops in each hour of the day (24 values), when the feed has times; null otherwise. */
+        val hours: List<Int>? = null,
     ) {
         val id get() = "$feedId|%.5f|%.5f".format(java.util.Locale.US, lat, lon)
         val isCrashes get() = kind == "crashes"
@@ -214,7 +216,10 @@ object PoliceData {
                 val a = j.getJSONArray("hotspots")
                 spots[key] = List(a.length()) { i ->
                     a.getJSONArray(i).let { h ->
-                        Hotspot(feed.id, h.getDouble(0), h.getDouble(1), h.getInt(2), h.optString(3).ifEmpty { null }, period, feed.what, feed.kind, feed.trigger)
+                        Hotspot(
+                            feed.id, h.getDouble(0), h.getDouble(1), h.getInt(2), h.optString(3).ifEmpty { null }, period, feed.what, feed.kind, feed.trigger,
+                            h.optJSONArray(4)?.let { a -> List(a.length()) { a.getInt(it) } }?.takeIf { it.size == 24 },
+                        )
                     }
                 }
                 setStatus(feed.id, "${spots[key]!!.size} hotspots · updated ${ago(lastFetch[key]!!)}")
@@ -308,7 +313,7 @@ object PoliceData {
         val spots = aggregate(feed, stops, period)
         _hotspots.value = _hotspots.value + (key to spots)
         val j = JSONObject().put("at", System.currentTimeMillis()).put("period", period).put("hotspots", JSONArray(spots.map {
-            JSONArray().put(it.lat).put(it.lon).put(it.count).put(it.peak ?: "")
+            JSONArray().put(it.lat).put(it.lon).put(it.count).put(it.peak ?: "").put(it.hours?.let(::JSONArray) ?: "")
         }))
         File(dir(context), "$key.json").writeText(j.toString())
         setStatus(feed.id, "${spots.size} hotspots from ${stops.size} ${feed.what} · updated just now")
@@ -454,8 +459,28 @@ object PoliceData {
             Hotspot(
                 feed.id, pts.sumOf { it.first } / pts.size, pts.sumOf { it.second } / pts.size, pts.size,
                 peakHours(pts.map { it.third }), period, feed.what, feed.kind, feed.trigger,
+                hourCounts(pts.map { it.third }),
             )
         }.sortedByDescending { it.count }.take(MAX_HOTSPOTS_PER_FEED)
+    }
+
+    /** Stops per hour of day, when enough of them have a time. */
+    internal fun hourCounts(hours: List<Int>): List<Int>? {
+        val valid = hours.filter { it in 0..23 }
+        if (valid.size < MIN_STOPS) return null
+        return IntArray(24).also { a -> valid.forEach { a[it]++ } }.toList()
+    }
+
+    /**
+     * How many of [h]'s stops happened within an hour either side of [hour], and whether that's a
+     * likely time: at least 2 stops and a fifth of all of them (an even spread would put 1 in 8 there).
+     * A hotspot without times always counts as likely.
+     */
+    fun likelyAt(h: Hotspot, hour: Int): Pair<Boolean, Int?> {
+        val hours = h.hours ?: return true to null
+        val total = hours.sum().takeIf { it > 0 } ?: return true to null
+        val near = (-1..1).sumOf { hours[Math.floorMod(hour + it, 24)] }
+        return (near >= 2 && near * 5 >= total) to near
     }
 
     /** "7-9 AM" when at least 35% of stops fall in one two-hour window. */

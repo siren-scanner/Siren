@@ -4,6 +4,9 @@ Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano
 
 ## 2.0.5 · Dec 6, 2026
 - Police aircraft from your own radio dongle (Settings > Aircraft, drones & radio > Aircraft from): it listens on 1090 MHz (ADS-B / Mode S) with no internet. Automatic (the default) uses the online feed and switches to the dongle when there's no connection; or choose online only or dongle only. The dongle hears aircraft within your antenna's reach, takes turns with the police bands and tire sensors, and lists aircraft it can't place as "position unknown". (Decoder from RF Sentinel, after dump1090.)
+- While Siren is open on screen, alerts show as a banner inside the app (with their sound) instead of an Android notification on top.
+- Traffic-stop hotspot alerts now only fire at times of day when stops there are common (Settings > Police data > Only at busy times of day; on by default). Places whose data has no times still alert any time.
+- Car display: the address works even if the car's keyboard or voice typing capitalizes the code.
 
 ## 2.0.4 · Dec 5, 2026
 - Tire sensors: the radio now listens at the tuner's top gain on 315 MHz (stepping down if it overloads), since other cars' sensors are faint; the problem report shows the dongle's data rate, time spent listening, tire gain and strongest burst.

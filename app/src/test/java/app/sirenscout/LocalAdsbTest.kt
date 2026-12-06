@@ -34,3 +34,17 @@ class LocalAdsbTest {
         assertTrue(LocalAdsb.unlocated(1_000 + LocalAdsb.STALE_MS + 1).isEmpty())
     }
 }
+
+class HotspotTimeTest {
+    private fun spot(hours: List<Int>?) = PoliceData.Hotspot("f", 0.0, 0.0, 20, null, "", "stops", hours = hours)
+
+    @Test
+    fun `alerts only near the hours stops happen`() {
+        val h = MutableList(24) { 0 }.also { it[8] = 6; it[9] = 6; it[17] = 1 } // mornings
+        assertTrue(PoliceData.likelyAt(spot(h), 9).first)
+        assertTrue(PoliceData.likelyAt(spot(h), 7).first)
+        assertTrue(!PoliceData.likelyAt(spot(h), 17).first)
+        assertTrue(!PoliceData.likelyAt(spot(h), 2).first)
+        assertTrue(PoliceData.likelyAt(spot(null), 2).first) // no times: always
+    }
+}

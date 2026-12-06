@@ -269,6 +269,11 @@ class Prefs(context: Context) {
         get() = sp.getFloat("band_threshold_db", 15f).coerceAtLeast(MIN_BAND_THRESHOLD_DB)
         set(v) = sp.edit().putFloat("band_threshold_db", v).apply()
 
+    /** Traffic-stop hotspot alerts only at times of day when stops there are common. */
+    var hotspotTimeOfDay: Boolean
+        get() = sp.getBoolean("hotspot_time_of_day", true)
+        set(v) = sp.edit().putBoolean("hotspot_time_of_day", v).apply()
+
     /** LTE Band 14 uplink (FirstNet). Off by default: it adds time to each sweep and is only a weak sign. */
     var bandFirstNet: Boolean
         get() = sp.getBoolean("band_firstnet", false)

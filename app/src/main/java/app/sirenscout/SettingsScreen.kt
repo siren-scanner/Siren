@@ -1105,6 +1105,15 @@ private fun PoliceDataSettings() {
             "at least 10 in the last 3 months - at most every 30 minutes per place.",
         alerts,
     ) { alerts = it; prefs.hotspotAlerts = it }
+    if (alerts) {
+        var byTime by remember { mutableStateOf(prefs.hotspotTimeOfDay) }
+        SettingRow(
+            "Only at busy times of day",
+            "Alert only when stops at that place are common around this hour (within an hour either side), using the times in the " +
+                "city's data. Places whose data has no times still alert any time.",
+            byTime,
+        ) { byTime = it; prefs.hotspotTimeOfDay = it }
+    }
     SettingRow(
         "Crime hotspots (car break-ins, car thefts, robberies)",
         "Places where these were reported often in the last 90 days, from the city's own data (New Orleans and Dallas so far), " +

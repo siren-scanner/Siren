@@ -1003,13 +1003,18 @@ class ScanService : Service() {
             .filter { if (it.isCrashes) prefs.crashAlerts else prefs.hotspotAlerts }
         if (all.isEmpty()) return
         val radius = AutoTune.cameraAlertM(prefs, loc.speed).toDouble().coerceAtLeast(200.0)
-        val ahead = PoliceData.hotspotsAhead(all.filter { !it.isCrashes }, loc.latitude, loc.longitude, heading, radius, HOTSPOT_ALERT_MIN) +
+        // Traffic stops by time of day (if chosen): only where stops actually happen around this hour.
+        val hour = java.time.LocalTime.now().hour
+        val stops = all.filter { !it.isCrashes && (!prefs.hotspotTimeOfDay || PoliceData.likelyAt(it, hour).first) }
+        val ahead = PoliceData.hotspotsAhead(stops, loc.latitude, loc.longitude, heading, radius, HOTSPOT_ALERT_MIN) +
             PoliceData.hotspotsAhead(all.filter { it.isCrashes }, loc.latitude, loc.longitude, heading, radius, CRASH_ALERT_MIN)
         val (spot, distance) = ahead.sortedBy { it.second }
             .firstOrNull { now - (hotspotAlertedAt[it.first.id] ?: 0L) > HOTSPOT_REALERT_MS } ?: return
         hotspotAlertedAt[spot.id] = now
         val title = (if (spot.isCrashes) "Crash hotspot ahead · " else "Traffic-stop hotspot ahead · ") + formatShortDistance(distance)
-        val text = "${spot.count} ${spot.what} here ${spot.period}" + (spot.peak?.let { ", most around $it" } ?: "")
+        val nearNow = if (!spot.isCrashes && prefs.hotspotTimeOfDay) PoliceData.likelyAt(spot, hour).second else null
+        val text = "${spot.count} ${spot.what} here ${spot.period}" +
+            (nearNow?.let { ", $it of them around this time of day" } ?: "") + (spot.peak?.let { ", most around $it" } ?: "")
         CarDisplay.publishAlert(title, text)
         val n = NotificationCompat.Builder(this, CH_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_siren)

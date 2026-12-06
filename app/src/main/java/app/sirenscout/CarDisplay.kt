@@ -120,7 +120,8 @@ object CarDisplay {
         // Bounded reads: a line over 4 KB, or more than 50 header lines, ends the connection.
         val requestLine = boundedLine(input) ?: return
         for (i in 0 until 50) { val h = boundedLine(input) ?: return; if (h.isEmpty()) break } // skip headers
-        val path = requestLine.split(' ').getOrNull(1)?.substringBefore('?') ?: return
+        // Codes are lowercase, but car keyboards and voice typing often capitalise: accept either.
+        val path = requestLine.split(' ').getOrNull(1)?.substringBefore('?')?.lowercase() ?: return
         val out = client.getOutputStream()
         fun send(status: String, type: String, body: String, extraHeaders: String = "") {
             val bytes = body.toByteArray()

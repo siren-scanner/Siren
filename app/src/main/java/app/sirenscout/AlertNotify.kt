@@ -75,9 +75,16 @@ object AlertNotify {
         if (sound && Prefs(context).speakAlerts) {
             n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.let { Speaker.say(context, Speaker.spoken(it.toString())) }
         }
+        val title = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
+        // Siren is open on screen: it shows the alert itself (sound still plays), so no notification on top.
+        if (WifiNudge.sirenOnScreen) {
+            if (enabled(context, kind) && title != null) {
+                InAppAlerts.show(title, n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString(), n.contentIntent)
+            }
+            return
+        }
         if (enabled(context, kind)) runCatching { NotificationManagerCompat.from(context).notify(id, n) }
         // The floating bubble's card (if it's showing): what, how far, how sure.
-        val title = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
         if (title != null && Bubble.enabled(context)) {
             val sure = deviceKey?.let { Detections.items.value[it] }?.signature?.confidence?.name?.lowercase()?.let { "$it confidence" }
             val detail = listOfNotNull(n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString(), sure).joinToString(" · ")

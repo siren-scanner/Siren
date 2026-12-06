@@ -1,5 +1,6 @@
 package app.sirenscout
 
+import androidx.compose.foundation.layout.fillMaxSize
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -87,7 +88,11 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { AiGuesser.run(this@MainActivity) }
         }
         setContent {
-            SirenScoutApp(onStart = ::requestStart, onStop = ::stopScanning)
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                SirenScoutApp(onStart = ::requestStart, onStop = ::stopScanning)
+                // Alerts while Siren is on screen show here instead of as Android notifications.
+                InAppAlertBanner()
+            }
         }
         startIfAsked(intent)
     }

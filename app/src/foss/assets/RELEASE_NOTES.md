@@ -8,6 +8,7 @@ Newest first. Each release adds a "## <version> · <date>" section with "- " bul
 - Traffic-stop hotspot alerts now only fire at times of day when stops there are common (Settings > Police data > Only at busy times of day; on by default). Places whose data has no times still alert any time.
 - Car display: the address works even if the car's keyboard or voice typing capitalizes the code.
 - Jacksonville, FL: the Sheriff's Office's recent calls (the last 3 hours) on the map, with the other cities' live calls (Settings > Police data).
+- Jacksonville, FL: car break-in, car theft and robbery hotspots, and crash hotspots (the last year), from the Sheriff's Office's daily data.
 
 ## 2.0.4 · Dec 5, 2026
 - Tire sensors: the radio now listens at the tuner's top gain on 315 MHz (stepping down if it overloads), since other cars' sensors are faint; the problem report shows the dongle's data rate, time spent listening, tire gain and strongest burst.

@@ -145,6 +145,84 @@
       "trigger": "night",
       "where": "nibrs_crime in ('ROBBERY-INDIVIDUAL', 'ROBBERY-BUSINESS')",
       "days": 90
+    },
+    {
+      "type": "arcgis",
+      "url": "https://services3.arcgis.com/7C7xW0yv6W8spzhp/arcgis/rest/services/Public_Transparency_Data_View_10_03_2025/FeatureServer",
+      "bounds": [
+        30.1,
+        30.59,
+        -82.05,
+        -81.39
+      ],
+      "mode": "history",
+      "timeField": "IncidentDateTime",
+      "timezone": "America/New_York",
+      "updated": "daily",
+      "source": "Jacksonville Sheriff's Office transparency data (crime and traffic crash maps)",
+      "sourceUrl": "https://transparency.jaxsheriff.org/",
+      "id": "jacksonville-car-breakins",
+      "name": "Jacksonville car break-ins (JSO)",
+      "layers": [
+        0
+      ],
+      "kind": "crime",
+      "what": "car break-ins",
+      "trigger": "parked",
+      "where": "nibrsDescription = 'THEFT FROM MOTOR VEHICLE'",
+      "days": 90
+    },
+    {
+      "type": "arcgis",
+      "url": "https://services3.arcgis.com/7C7xW0yv6W8spzhp/arcgis/rest/services/Public_Transparency_Data_View_10_03_2025/FeatureServer",
+      "bounds": [
+        30.1,
+        30.59,
+        -82.05,
+        -81.39
+      ],
+      "mode": "history",
+      "timeField": "IncidentDateTime",
+      "timezone": "America/New_York",
+      "updated": "daily",
+      "source": "Jacksonville Sheriff's Office transparency data (crime and traffic crash maps)",
+      "sourceUrl": "https://transparency.jaxsheriff.org/",
+      "id": "jacksonville-car-thefts",
+      "name": "Jacksonville car thefts (JSO)",
+      "layers": [
+        0
+      ],
+      "kind": "crime",
+      "what": "car thefts",
+      "trigger": "parked",
+      "where": "nibrsDescription = 'MOTOR VEHICLE THEFT'",
+      "days": 90
+    },
+    {
+      "type": "arcgis",
+      "url": "https://services3.arcgis.com/7C7xW0yv6W8spzhp/arcgis/rest/services/Public_Transparency_Data_View_10_03_2025/FeatureServer",
+      "bounds": [
+        30.1,
+        30.59,
+        -82.05,
+        -81.39
+      ],
+      "mode": "history",
+      "timeField": "IncidentDateTime",
+      "timezone": "America/New_York",
+      "updated": "daily",
+      "source": "Jacksonville Sheriff's Office transparency data (crime and traffic crash maps)",
+      "sourceUrl": "https://transparency.jaxsheriff.org/",
+      "id": "jacksonville-robberies",
+      "name": "Jacksonville robberies (JSO)",
+      "layers": [
+        0
+      ],
+      "kind": "crime",
+      "what": "robberies",
+      "trigger": "night",
+      "where": "nibrsDescription = 'ROBBERY'",
+      "days": 90
     }
   ]
 }

@@ -249,7 +249,7 @@ class RfSentinelIdeasTest {
     @Test
     fun `crime hotspots - feed list, both point formats, when they warn`() {
         val feeds = PoliceData.parseRegistry(java.io.File("src/main/assets/crime_feeds.json").readText())
-        assertEquals(6, feeds.size)
+        assertEquals(9, feeds.size)
         assertTrue(feeds.all { it.kind == "crime" && it.trigger in setOf("parked", "night") })
         assertEquals("time1", feeds.first { it.id == "dallas-car-thefts" }.hourField)
 

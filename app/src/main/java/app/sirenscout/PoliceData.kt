@@ -60,6 +60,8 @@ object PoliceData {
         val hourField: String? = null,
         /** Crime hotspots: when they warn - "parked" (stopped a while) or "night" (8 PM-5 AM, on foot or stopped). */
         val trigger: String? = null,
+        /** Only the last [days] days, also for map-service crash feeds (big cities' full history is too much). */
+        val recentOnly: Boolean = false,
     ) {
         fun covers(lat: Double, lon: Double) = bounds?.let { (s, n, w, e) -> lat in s..n && lon in w..e }
             ?: (Odometer.distanceM(lat, lon, this.lat, this.lon) <= radiusKm * 1000)
@@ -187,6 +189,7 @@ object PoliceData {
                     timezone = f.str("timezone"),
                     hourField = f.str("hourField"),
                     trigger = f.str("trigger"),
+                    recentOnly = f.has("days"),
                 ).also { if (type == "arcgis" && (it.url == null || it.layers.isEmpty() || it.bounds == null)) return@mapNotNull null }
             }.getOrNull()
         }
@@ -365,7 +368,7 @@ object PoliceData {
             var offset = 0
             while (offset < 40_000) {
                 // Crime feeds: only the recent months (statewide crash feeds keep every year they have).
-                val recent = if (feed.kind == "crime") "$time > TIMESTAMP '${LocalDate.now().minusDays(feed.days.toLong())} 00:00:00'" else null
+                val recent = if (feed.kind == "crime" || feed.recentOnly) "$time > TIMESTAMP '${LocalDate.now().minusDays(feed.days.toLong())} 00:00:00'" else null
                 val q = mapOf(
                     "where" to (listOfNotNull(feed.where, recent).joinToString(" AND ").ifEmpty { "1=1" }),
                     "geometry" to "${tileLon - 0.2},${tileLat - 0.2},${tileLon + 0.2},${tileLat + 0.2}",

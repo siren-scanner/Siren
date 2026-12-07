@@ -223,6 +223,8 @@ class ScanService : Service() {
     }.onFailure { AppLog.w("startForeground refused (location=$withLocation): ${it.javaClass.simpleName}") }.isSuccess
 
     override fun onDestroy() {
+        if (rfDiaryJob != null) { radioSummary(); RadioDiary.add("scan stopped") }
+        rfDiaryJob?.cancel()
         Bubble.hide(this)
         runCatching { nan?.stop() }
         nan = null
@@ -524,8 +526,42 @@ class ScanService : Service() {
 
     // --- RF via RTL-SDR ---
 
+    private var rfDiaryJob: kotlinx.coroutines.Job? = null
+    private var lastSummary = LongArray(6)
+
+    /** Every few minutes, one diary line of what the radio did since the last one. */
+    private suspend fun radioSummaries() {
+        lastSummary = LongArray(6)
+        while (true) {
+            delay(RadioDiary.SUMMARY_MS)
+            radioSummary()
+        }
+    }
+
+    private fun radioSummary() {
+        val s = RadioStats
+        val now = longArrayOf(s.sweeps.get().toLong(), s.bandHits.get().toLong(), s.tireBursts.get().toLong(), s.tireFrames.get().toLong(),
+            s.aircraftMessages.get().toLong(), s.movingMs.get())
+        val d = LongArray(6) { now[it] - lastSummary[it] }
+        lastSummary = now
+        val state = Detections.status.value.rf
+        RadioDiary.add(
+            if (d[0] == 0L) "5 min: no sweeps (radio: $state)"
+            else "5 min: sweeps ${d[0]}, police-band hits ${d[1]}, tire bursts ${d[2]} / decoded ${d[3]} (sensors so far ${s.tireSensors.get()}, gain %.1f dB, strongest %.0f dB), aircraft msgs ${d[4]}, moving %.0f min".format(
+                s.tireGainTenths / 10.0, s.tirePeakDb, d[5] / 60_000.0),
+        )
+    }
+
+    /** Whether the dongle was there at the last check (null: not checked yet this scan). */
+    @Volatile private var donglePresent: Boolean? = null
+
     private fun startRf() {
         RadioStats.reset()
+        RadioDiary.init(this)
+        donglePresent = null
+        RadioDiary.add("scan started: radio ${if (AutoTune.rfEnabled(this, prefs)) "on" else "off"}, bands ${if (prefs.bands().isNotEmpty()) "on" else "off"}, tires ${if (prefs.tireSensors) "on" else "off"}, aircraft from ${if (prefs.airAircraft) prefs.airSource else "off"}")
+        rfDiaryJob?.cancel()
+        rfDiaryJob = scope.launch { radioSummaries() }
         if (!AutoTune.rfEnabled(this, prefs)) {
             Detections.setStatus {
                 it.copy(rf = if (prefs.autoOptimize && (prefs.frequenciesHz().isNotEmpty() || prefs.bands().isNotEmpty())) "off (no SDR dongle plugged in)" else "off")
@@ -566,8 +602,16 @@ class ScanService : Service() {
             // The built-in driver serves a plugged-in dongle on localhost (else the driver app does).
             // Checked before every connection, so a dongle that dropped out (a loose cable) comes back.
             beforeConnect = {
-                if (prefs.isLocalSdr && SdrDriver.available && SdrDriver.findDongle(this) != null) SdrDriver.start(this, prefs.rtlPort)
-                else null
+                if (prefs.isLocalSdr && SdrDriver.available) {
+                    val present = SdrDriver.findDongle(this) != null
+                    if (present != donglePresent) {
+                        donglePresent = present
+                        RadioDiary.add(if (present) "dongle plugged in" else "dongle unplugged")
+                    }
+                    // Unplugged: say so and wait, rather than trying a connection that can't work every 3 s.
+                    if (!present) RadioStats.lastError = "dongle unplugged (not connected)"
+                    if (!present) "dongle unplugged - plug it in to use the radio" else SdrDriver.start(this, prefs.rtlPort)
+                } else null
             },
             handshake = { if (prefs.isLocalSdr && SdrDriver.running) SdrDriver.token else null },
             onBandHit = { band, hit, handset ->

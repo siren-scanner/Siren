@@ -9,6 +9,8 @@ Newest first. Each release adds a "## <version> · <date>" section with "- " bul
 - Car display: the address works even if the car's keyboard or voice typing capitalizes the code.
 - Jacksonville, FL: the Sheriff's Office's recent calls (the last 3 hours) on the map, with the other cities' live calls (Settings > Police data).
 - Jacksonville, FL: car break-in, car theft and robbery hotspots, and crash hotspots (the last year), from the Sheriff's Office's daily data.
+- Radio diary: Siren keeps a small 3-day record of the dongle (plugged in, unplugged, connected, lost, and a summary every 5 minutes of what it heard), included in problem reports. No places or device IDs.
+- Unplugging the dongle now shows "dongle unplugged" instead of retrying every few seconds, and counts as one dropout, not hundreds.
 
 ## 2.0.4 · Dec 5, 2026
 - Tire sensors: the radio now listens at the tuner's top gain on 315 MHz (stepping down if it overloads), since other cars' sensors are faint; the problem report shows the dongle's data rate, time spent listening, tire gain and strongest burst.

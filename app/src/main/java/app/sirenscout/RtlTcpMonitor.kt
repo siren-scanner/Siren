@@ -91,13 +91,22 @@ class RtlTcpMonitor(
                     handshake()?.let { socket.getOutputStream().apply { write(it); flush() } }
                     socket.soTimeout = 5000
                     RadioStats.connects.incrementAndGet()
+                    val since = System.currentTimeMillis()
+                    val before = sweeps
+                    RadioDiary.add("radio connected")
                     try { sweeps = session(socket, floors, sweeps) }
+                    catch (e: IOException) {
+                        // One dropout per lost connection (failed reconnects after it aren't more dropouts).
+                        RadioStats.dropouts.incrementAndGet()
+                        RadioDiary.add("radio connection lost after %.1f min, %d sweeps (%s)".format(
+                            (System.currentTimeMillis() - since) / 60_000.0, sweeps - before, e.javaClass.simpleName + (e.message?.let { ": " + it.take(80) } ?: "")))
+                        throw e
+                    }
                     finally { RadioStats.connectedBeforeMs = RadioStats.connectedMs.get() }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                if (sweepsDone > 0) RadioStats.dropouts.incrementAndGet()
                 RadioStats.lastError = e.javaClass.simpleName + (e.message?.let { ": " + it.take(120) } ?: "")
                 onStatus(
                     if (e is java.net.ConnectException || e.message?.contains("ECONNREFUSED") == true || e is java.net.SocketTimeoutException)

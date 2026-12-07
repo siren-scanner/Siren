@@ -74,10 +74,12 @@ object SdrDriver {
         thread = Thread({
             val r = runCatching { nativeServe(conn.fileDescriptor, port, secret) }.getOrElse { -3 }
             if (r != 0) AppLog.w("Built-in SDR driver stopped with error $r")
+            RadioDiary.add(if (r == 0) "driver stopped" else "driver stopped with error $r")
             conn.close()
             connection = null
         }, "siren-sdr").apply { isDaemon = true; start() }
         AppLog.i("Built-in SDR driver started: ${d.productName ?: "RTL-SDR"} (%04x:%04x)".format(d.vendorId, d.productId))
+        RadioDiary.add("driver started (dongle plugged in)")
         return null
     }
 

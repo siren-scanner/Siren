@@ -69,9 +69,18 @@ object ProblemReport {
             f.readLines().take(30).forEach { appendLine(it) }
         }
         appendLine()
+        appendLine("Radio diary (last 3 days, newest last):")
+        RadioDiary.init(context)
+        appendLine(RadioDiary.forReport(5_000).ifEmpty { "(empty)" })
+        appendLine()
         appendLine("Recent log:")
-        AppLog.snapshot().takeLast(40).forEach { appendLine(it) }
-    }).take(12_000)
+        // Repeated lines (a status retried every few seconds) collapsed to one.
+        AppLog.snapshot().takeLast(60).fold(mutableListOf<Pair<String, Int>>()) { acc, l ->
+            val body = l.substringAfter(' ')
+            if (acc.isNotEmpty() && acc.last().first.substringAfter(' ') == body) acc[acc.size - 1] = acc.last().first to acc.last().second + 1 else acc += l to 1
+            acc
+        }.takeLast(30).forEach { (l, n) -> appendLine(if (n > 1) "$l (x$n)" else l) }
+    }).take(14_000)
 
     fun send(context: Context) = CrashReports.share(context, "Siren problem report", build(context))
 }

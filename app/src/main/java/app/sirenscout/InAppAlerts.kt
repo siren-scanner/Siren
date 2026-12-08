@@ -18,7 +18,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +50,9 @@ fun InAppAlertBanner() {
     val alert by InAppAlerts.current.collectAsStateWithLifecycle()
     // Each alert stays up for a while, then goes by itself.
     LaunchedEffect(alert) { alert?.let { delay(InAppAlerts.SHOW_MS); if (InAppAlerts.current.value === it) InAppAlerts.dismiss() } }
-    val shown = remember(alert) { alert }
+    // The last alert stays drawn while the banner slides away.
+    var shown by remember { mutableStateOf<InAppAlerts.Alert?>(null) }
+    if (alert != null) shown = alert
     AnimatedVisibility(visible = alert != null, enter = slideInVertically { -it }, exit = slideOutVertically { -it }) {
         val a = shown ?: return@AnimatedVisibility
         Surface(

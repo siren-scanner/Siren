@@ -528,10 +528,12 @@ class ScanService : Service() {
 
     private var rfDiaryJob: kotlinx.coroutines.Job? = null
     private var lastSummary = LongArray(6)
+    private var lastIdle: String? = null
 
     /** Every few minutes, one diary line of what the radio did since the last one. */
     private suspend fun radioSummaries() {
         lastSummary = LongArray(6)
+        lastIdle = null
         while (true) {
             delay(RadioDiary.SUMMARY_MS)
             radioSummary()
@@ -545,8 +547,11 @@ class ScanService : Service() {
         val d = LongArray(6) { now[it] - lastSummary[it] }
         lastSummary = now
         val state = Detections.status.value.rf
+        // Unplugged for hours: one line, not one every 5 minutes.
+        if (d[0] == 0L && lastIdle == state) return
+        lastIdle = if (d[0] == 0L) state else null
         RadioDiary.add(
-            if (d[0] == 0L) "5 min: no sweeps (radio: $state)"
+            if (d[0] == 0L) "no sweeps since (radio: $state)"
             else "5 min: sweeps ${d[0]}, police-band hits ${d[1]}, tire bursts ${d[2]} / decoded ${d[3]} (sensors so far ${s.tireSensors.get()}, gain %.1f dB, strongest %.0f dB), aircraft msgs ${d[4]}, moving %.0f min".format(
                 s.tireGainTenths / 10.0, s.tirePeakDb, d[5] / 60_000.0),
         )
@@ -559,9 +564,13 @@ class ScanService : Service() {
         RadioStats.reset()
         RadioDiary.init(this)
         donglePresent = null
-        RadioDiary.add("scan started: radio ${if (AutoTune.rfEnabled(this, prefs)) "on" else "off"}, bands ${if (prefs.bands().isNotEmpty()) "on" else "off"}, tires ${if (prefs.tireSensors) "on" else "off"}, aircraft from ${if (prefs.airAircraft) prefs.airSource else "off"}")
         rfDiaryJob?.cancel()
-        rfDiaryJob = scope.launch { radioSummaries() }
+        rfDiaryJob = null
+        // Only scans that use the radio go in the diary.
+        if (AutoTune.rfEnabled(this, prefs)) {
+            RadioDiary.add("scan started: bands ${if (prefs.bands().isNotEmpty()) "on" else "off"}, tires ${if (prefs.tireSensors) "on" else "off"}, aircraft from ${if (prefs.airAircraft) prefs.airSource else "off"}")
+            rfDiaryJob = scope.launch { radioSummaries() }
+        }
         if (!AutoTune.rfEnabled(this, prefs)) {
             Detections.setStatus {
                 it.copy(rf = if (prefs.autoOptimize && (prefs.frequenciesHz().isNotEmpty() || prefs.bands().isNotEmpty())) "off (no SDR dongle plugged in)" else "off")
@@ -1202,7 +1211,9 @@ class ScanService : Service() {
                         if (aircraftFailures == 1 || aircraftFailures % 10 == 0) AppLog.w("Police aircraft feed ($aircraftFailures in a row): $why")
                     }
             }
-            delay(Adsb.retryDelayMs(aircraftFailures, AIRCRAFT_POLL_MS))
+            // Automatic with the dongle taking over: keep the normal pace, or its aircraft would only be checked every few minutes.
+            val dongleCovering = prefs.airSource == "auto" && LocalAdsb.listenedAt > 0
+            delay(if (dongleCovering) AIRCRAFT_POLL_MS else Adsb.retryDelayMs(aircraftFailures, AIRCRAFT_POLL_MS))
         }
     }
 

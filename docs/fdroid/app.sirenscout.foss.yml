@@ -19,9 +19,9 @@ RepoType: git
 Repo: https://github.com/siren-scanner/Siren.git
 
 Builds:
-  - versionName: 2.0.2
-    versionCode: 138
-    commit: ec47774316fb0ef9d6facc9dad688c4083907102
+  - versionName: 2.0.5
+    versionCode: 141
+    commit: cd2bafac5e619fc580b7b68b241cbee1c10cc345
     subdir: app
     prebuild:
       # Google libraries are only used by the maintainer's own (non-foss) editions.
@@ -35,5 +35,5 @@ Builds:
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 2.0.2
-CurrentVersionCode: 138
+CurrentVersion: 2.0.5
+CurrentVersionCode: 141

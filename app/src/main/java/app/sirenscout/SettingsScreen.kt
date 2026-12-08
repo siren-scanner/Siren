@@ -436,11 +436,17 @@ private fun RadioSettings() {
     Text("Tire sensors", style = MaterialTheme.typography.titleSmall)
     BandSwitch(
         "Spot a car following you by its tire sensors",
-        "Every car's tires broadcast fixed IDs on 315 MHz. The same car's heard with you for 10+ minutes over 5+ km, at several places, " +
+        "Most cars' tires broadcast fixed IDs on 315 MHz. The same car's heard with you for 10+ minutes over 5+ km, at several places, " +
             "alerts - even an unmarked car. Your own car is learned automatically after two drives.",
         tires,
     ) { tires = it; prefs.tireSensors = it }
     if (prefs.tireStarts.isNotEmpty()) TextButton(onClick = { TireStarts.forget(context) }) { Text("Forget my car's tire sensors") }
+    Text(
+        "Not every car can be heard. Some newer cars (for example Teslas from about 2021 on) use Bluetooth tire sensors that " +
+            "only talk to their own car, so neither the radio dongle nor Bluetooth scanning can pick them up. Other cars' " +
+            "sensors are faint and send about once a minute while driving, so expect a few, not dozens; parking lots are best.",
+        style = MaterialTheme.typography.bodySmall, color = Muted,
+    )
     HorizontalDivider()
     Text("Alert at %.0f dB above a channel's usual level".format(bandThreshold))
     Slider(

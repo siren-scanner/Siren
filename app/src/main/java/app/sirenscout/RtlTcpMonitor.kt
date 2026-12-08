@@ -69,6 +69,10 @@ class RtlTcpMonitor(
     }
     /** Sweeps done, also kept across reconnects (a replugged dongle goes straight back to watching). */
     @Volatile private var sweepsDone = 0
+    /** Set when the scan is stopping: the connection closing then isn't a dropout. */
+    @Volatile var stopping = false
+    /** Tire rounds in a row with no clipping, to step the gain back up. */
+    private var cleanTireRounds = 0
     /** Index into [TIRE_GAINS]; kept across sweeps and reconnects. */
     @Volatile private var tireGain = TIRE_GAINS.lastIndex
 
@@ -92,14 +96,16 @@ class RtlTcpMonitor(
                     socket.soTimeout = 5000
                     RadioStats.connects.incrementAndGet()
                     val since = System.currentTimeMillis()
-                    val before = sweeps
+                    val before = sweepsDone
                     RadioDiary.add("radio connected")
                     try { sweeps = session(socket, floors, sweeps) }
                     catch (e: IOException) {
+                        // Siren stopping closes the connection on purpose: not a dropout.
+                        if (stopping) throw CancellationException("scan stopped")
                         // One dropout per lost connection (failed reconnects after it aren't more dropouts).
                         RadioStats.dropouts.incrementAndGet()
                         RadioDiary.add("radio connection lost after %.1f min, %d sweeps (%s)".format(
-                            (System.currentTimeMillis() - since) / 60_000.0, sweeps - before, e.javaClass.simpleName + (e.message?.let { ": " + it.take(80) } ?: "")))
+                            (System.currentTimeMillis() - since) / 60_000.0, sweepsDone - before, e.javaClass.simpleName + (e.message?.let { ": " + it.take(80) } ?: "")))
                         throw e
                     }
                     finally { RadioStats.connectedBeforeMs = RadioStats.connectedMs.get() }
@@ -219,7 +225,14 @@ class RtlTcpMonitor(
                 }
                 sweepBytes += SETTLE_BYTES + TIRE_CHUNK_BYTES.toLong() * TIRE_LISTEN_CHUNKS
                 // More than 1 sample in 200 at the rails: too much gain for what's around, step down.
-                if (clipped * 200 > TIRE_CHUNK_BYTES.toLong() * TIRE_LISTEN_CHUNKS && tireGain > 0) tireGain--
+                if (clipped * 200 > TIRE_CHUNK_BYTES.toLong() * TIRE_LISTEN_CHUNKS) {
+                    if (tireGain > 0) tireGain--
+                    cleanTireRounds = 0
+                } else if (clipped == 0L && tireGain < TIRE_GAINS.lastIndex && ++cleanTireRounds >= GAIN_UP_ROUNDS) {
+                    // Whatever was loud (a key fob, a nearby transmitter) has gone: back up a step.
+                    tireGain++
+                    cleanTireRounds = 0
+                }
                 command(CMD_GAIN, gainTenthsDb)
                 RadioStats.tireListenMs.addAndGet(System.currentTimeMillis() - listenStart)
                 RadioStats.tireGainTenths = TIRE_GAINS[tireGain]
@@ -340,6 +353,8 @@ class RtlTcpMonitor(
         /** 0.5 s each: 5 s of listening per round (sensors send about every 15-60 s while driving). */
         private const val TIRE_LISTEN_CHUNKS = 10
         private const val TPMS_HZ = 315_000_000L
+        /** Clean tire rounds (about 15 s each) before the gain steps back up. */
+        private const val GAIN_UP_ROUNDS = 4
         /** Aircraft turn: ~3 s at 2.4 MS/s, in ~55 ms reads, after ~50 ms settling. */
         private const val ADSB_XFER = 262_144
         private const val ADSB_CHUNKS = 55

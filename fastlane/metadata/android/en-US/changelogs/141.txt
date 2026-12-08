@@ -1,1 +1,0 @@
-Police aircraft from your own radio dongle (1090 MHz, no internet). Hotspot alerts only at busy times of day. In-app alert banner instead of notifications while Siren is open. Exact tire-sensor decoders. Fixed false radio alerts.

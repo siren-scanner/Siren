@@ -229,6 +229,7 @@ class ScanService : Service() {
         runCatching { nan?.stop() }
         nan = null
         NanRemoteId.lastStatus = "off"
+        rtlMonitor?.stopping = true
         runCatching { SdrDriver.stop() }
         runCatching { drive?.finish() }
         drive = null
@@ -527,6 +528,7 @@ class ScanService : Service() {
     // --- RF via RTL-SDR ---
 
     private var rfDiaryJob: kotlinx.coroutines.Job? = null
+    private var rtlMonitor: RtlTcpMonitor? = null
     private var lastSummary = LongArray(6)
     private var lastIdle: String? = null
 
@@ -646,6 +648,7 @@ class ScanService : Service() {
             },
             excludedHz = prefs.excludedRanges(),
         )
+        rtlMonitor = monitor
         scope.launch { monitor.run() }
     }
 

@@ -906,8 +906,10 @@ class ScanService : Service() {
         val dirty = Detections.items.value.values.filter { d ->
             // Trackers pass by constantly; keep the ones that alerted, or stayed around long enough to
             // matter (so their "Seen before" history exists), not every AirTag in passing traffic.
-            val keep = d.signature != null &&
-                (d.signature.category != Category.TRACKER || d.uid in alertedTrackers || d.count >= TRACKER_KEEP_SIGHTINGS)
+            val keep = (d.signature != null &&
+                (d.signature.category != Category.TRACKER || d.uid in alertedTrackers || d.count >= TRACKER_KEEP_SIGHTINGS)) ||
+                // Tire sensors are rare and checksum-verified: keep each one.
+                (d.source == Source.RF && d.id.startsWith("Tire sensor "))
             keep && savedAt[d.uid] != d.lastSeen
         }.map { d -> Detections.estimate(d)?.let { d.copy(estimate = it) } ?: d }
         History.save(this, dirty)

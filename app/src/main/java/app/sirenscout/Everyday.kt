@@ -39,6 +39,8 @@ object Everyday {
 
     fun isEveryday(d: Detection): Boolean {
         if (d.signature != null) return false
+        // Radio items (tire sensors, radio hits) are never everyday clutter.
+        if (d.source == Source.RF) return false
         if (d.isJokeName) return true
         AiGuesser.lookup(d)?.let { ai ->
             if (ai.isOfficial) return false

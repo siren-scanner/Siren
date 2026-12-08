@@ -5,6 +5,7 @@ Newest first. Each release adds a "## <version> · <date>" section with "- " bul
 ## 2.0.6 · Dec 8, 2026
 - Tire sensors: after something loud on 315 MHz (like a key fob) turns the tire gain down, it now steps back up once it's quiet again.
 - Stopping a scan no longer counts as a radio dropout in the check-up and problem report.
+- Tire sensors are now saved to History (time, make, pressure, where you were), and never hidden by "Hide everyday".
 
 ## 2.0.5 · Dec 6, 2026
 - Police aircraft from your own radio dongle (Settings > Aircraft, drones & radio > Aircraft from): it listens on 1090 MHz (ADS-B / Mode S) with no internet. Automatic (the default) uses the online feed and switches to the dongle when there's no connection; or choose online only or dongle only. The dongle hears aircraft within your antenna's reach, takes turns with the police bands and tire sensors, and lists aircraft it can't place as "position unknown". (Decoder from RF Sentinel, after dump1090.)

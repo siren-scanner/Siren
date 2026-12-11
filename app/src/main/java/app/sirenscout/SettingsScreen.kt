@@ -943,6 +943,45 @@ private fun CameraBulkSection() {
     ) { Text("Download around me now") }
 }
 
+/**
+ * A scan the car starts runs with Siren in the background, where Android only gives location to
+ * apps allowed it "all the time". Asked here, only for this feature.
+ */
+@Composable
+private fun CarStartLocation() {
+    if (android.os.Build.VERSION.SDK_INT < 29) return
+    val context = LocalContext.current
+    fun granted() = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    var always by remember { mutableStateOf(granted()) }
+    // Back from Android's settings page: check again.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { always = granted(); onPauseOrDispose { } }
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { ok ->
+        always = ok || granted()
+        // Asked before and turned down: Android won't show the question again, so open Siren's page.
+        if (!always) runCatching {
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+    if (always) {
+        Text("Location: allowed all the time, so scans your car starts get GPS too.", style = MaterialTheme.typography.bodySmall, color = Muted)
+        return
+    }
+    Text(
+        "Scans your car starts run in the background, where Android only gives location to apps allowed it \"all the time\". " +
+            "Without it they run with no GPS: no camera, hotspot or aircraft alerts and no follow detection until you open Siren. " +
+            "Siren still only uses location while it's scanning.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+    )
+    androidx.compose.material3.Button(onClick = { ask.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) }, modifier = Modifier.fillMaxWidth()) {
+        Text("Allow location all the time")
+    }
+    Text("Android opens a settings page: choose \"Allow all the time\", then come back.", style = MaterialTheme.typography.bodySmall, color = Muted)
+}
+
 /** Start in the car: pick the car's Bluetooth; scanning starts when it connects (after RF Sentinel). */
 @Composable
 private fun CarStartSettings() {
@@ -958,6 +997,7 @@ private fun CarStartSettings() {
         on,
     ) { on = it; CarStart.setEnabled(context, it) }
     if (on) {
+        CarStartLocation()
         val paired = remember { CarStart.paired(context) }
         Text("Which is your car?", style = MaterialTheme.typography.bodyMedium)
         if (paired.isEmpty()) Text(

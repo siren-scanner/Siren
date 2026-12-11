@@ -7,6 +7,7 @@ Newest first. Each release adds a "## <version> · <date>" section with "- " bul
 - Stopping a scan no longer counts as a radio dropout in the check-up and problem report.
 - Tire sensors are now saved to History (time, make, pressure, where you were), and never hidden by "Hide everyday".
 - Settings > Radio: a note that some cars' tire sensors (Bluetooth ones, like newer Teslas) can't be detected.
+- Start with your car: Siren can now ask for location "all the time", so scans your car starts get GPS (camera, hotspot and aircraft alerts, follow detection). Only asked when that feature is on.
 
 ## 2.0.5 · Dec 6, 2026
 - Police aircraft from your own radio dongle (Settings > Aircraft, drones & radio > Aircraft from): it listens on 1090 MHz (ADS-B / Mode S) with no internet. Automatic (the default) uses the online feed and switches to the dongle when there's no connection; or choose online only or dongle only. The dongle hears aircraft within your antenna's reach, takes turns with the police bands and tire sensors, and lists aircraft it can't place as "position unknown". (Decoder from RF Sentinel, after dump1090.)

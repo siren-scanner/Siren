@@ -32,7 +32,7 @@ object NewDots {
         "HELP" to 139,     // 2.0.3 send problem report, Ask Siren
         "CAR" to 118,      // 1.1.16 start in the car
         "STORAGE" to 123,  // 1.1.21 cameras ahead of time
-        "SCANNING" to 134, // 1.1.24 screen on while charging, 1.1.30 start-in-the-car moved here, 1.1.32 car picker drop-down
+        "SCANNING" to 142, // 1.1.24 screen on while charging, 1.1.30 start-in-the-car moved here, 1.1.32 car picker drop-down, 2.0.6 location all the time
         "POLICE" to 141,   // 1.1.27 crime hotspots, 1.1.31 US fatal crashes, 2.0.5 busy times of day
         "AI" to 131,       // 1.1.29 AI helpers, second opinion, scan summaries
     )

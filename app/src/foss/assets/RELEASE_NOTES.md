@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 2.0.7 · Dec 14, 2026
+- Map: tap a spot on the history heatmap to see what was detected there (how often, first and last time); tap one for its details.
+
 ## 2.0.6 · Dec 8, 2026
 - Tire sensors: after something loud on 315 MHz (like a key fob) turns the tire gain down, it now steps back up once it's quiet again.
 - Stopping a scan no longer counts as a radio dropout in the check-up and problem report.

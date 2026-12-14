@@ -691,6 +691,7 @@ private class VectorHolder(private val context: android.content.Context, private
     // --- Taps ---
 
     private fun onTap(m: MapLibreMap, point: LatLng) {
+        ui.heatPick = null
         val p = m.projection.toScreenLocation(point)
         val r = 14 * context.resources.displayMetrics.density
         val box = RectF(p.x - r, p.y - r, p.x + r, p.y + r)
@@ -722,9 +723,12 @@ private class VectorHolder(private val context: android.content.Context, private
             )
             return
         }
-        // An empty spot closes whatever card is open.
+        // An empty spot closes whatever card is open, unless it's on the history heatmap.
         ui.selected.value = null
         ui.info = null
+        ui.heatPick = latest?.heatFrom?.let { from ->
+            pickHeat(from, point.latitude, point.longitude, m.projection.getMetersPerPixelAtLatitude(point.latitude) * r * 2)
+        }
         style?.src(SRC_TEMP)?.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
     }
 

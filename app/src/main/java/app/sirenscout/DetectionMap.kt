@@ -119,6 +119,33 @@ class MapUi(headingUp: Boolean) {
     var zoom by mutableStateOf(15.0)
     /** A tapped camera, hotspot, teammate or aircraft (vector map; the classic map uses bubbles). */
     var info by mutableStateOf<MapInfo?>(null)
+    /** A tapped spot on the history heatmap and what was seen there. */
+    var heatPick by mutableStateOf<HeatPick?>(null)
+}
+
+/** One device seen near a tapped heatmap spot: its latest encounter there, and how often. */
+data class HeatRow(val latest: Detection, val encounters: Int, val first: Long, val last: Long)
+
+data class HeatPick(val radiusM: Double, val rows: List<HeatRow>)
+
+/** Where a history row goes on the heatmap: its estimate, else where its signal was strongest. */
+internal fun heatPoint(d: Detection): Pair<Double, Double>? =
+    d.estimate?.let { it.lat to it.lon } ?: d.lat?.let { lat -> d.lon?.let { lat to it } }
+
+/** History rows within [radiusM] of a tap, one per device, most recently seen first. */
+internal fun heatNear(from: List<Detection>, lat: Double, lon: Double, radiusM: Double): List<HeatRow> =
+    from.filter { d -> heatPoint(d)?.let { (a, b) -> Odometer.distanceM(lat, lon, a, b) <= radiusM } == true }
+        .groupBy { it.source to it.id }
+        .map { (_, ds) ->
+            HeatRow(ds.maxBy { it.lastSeen }, ds.size, ds.minOf { it.firstSeen }, ds.maxOf { it.lastSeen })
+        }
+        .sortedByDescending { it.last }
+
+/** Picks the heatmap spot under a tap, or null if nothing's there. [radiusM] is about a finger's width. */
+internal fun pickHeat(from: List<Detection>, lat: Double, lon: Double, radiusM: Double): HeatPick? {
+    if (from.isEmpty()) return null
+    val r = radiusM.coerceIn(40.0, 5_000.0)
+    return heatNear(from, lat, lon, r).takeIf { it.isNotEmpty() }?.let { HeatPick(r, it) }
 }
 
 data class MapInfo(val title: String, val text: String, val source: String? = null, val onOpen: (() -> Unit)? = null)
@@ -135,6 +162,8 @@ data class MapLayers(
     val teamEstimate: LocationEstimate?,
     val air: List<AirContact>,
     val heat: List<GeoPoint>,
+    /** The history rows behind [heat], for tapping a spot. */
+    val heatFrom: List<Detection> = emptyList(),
     val drive: Traces.Shown?,
     /** What's alerting right now (the list's red banner), shown as a bar on the map. */
     val alerts: List<Detection> = emptyList(),
@@ -179,16 +208,19 @@ fun DetectionMap(
     val drive by Traces.shown.collectAsStateWithLifecycle()
     val heatDays by MapStyle.heatmapDays.collectAsStateWithLifecycle()
     var heat by remember { mutableStateOf<List<GeoPoint>>(emptyList()) }
+    var heatFrom by remember { mutableStateOf<List<Detection>>(emptyList()) }
     LaunchedEffect(heatDays) {
         heat = emptyList()
+        heatFrom = emptyList()
+        ui.heatPick = null
         if (heatDays == 0) return@LaunchedEffect
         while (true) {
             val since = if (heatDays < 0) 0L else System.currentTimeMillis() - heatDays * 86_400_000L
-            heat = withContext(Dispatchers.IO) {
-                runCatching { History.flaggedSince(context, since) }.getOrDefault(emptyList()).mapNotNull { d ->
-                    d.estimate?.let { GeoPoint(it.lat, it.lon) } ?: d.lat?.let { GeoPoint(it, d.lon!!) }
-                }
+            val rows = withContext(Dispatchers.IO) {
+                runCatching { History.flaggedSince(context, since) }.getOrDefault(emptyList()).filter { heatPoint(it) != null }
             }
+            heatFrom = rows
+            heat = rows.map { d -> heatPoint(d)!!.let { (lat, lon) -> GeoPoint(lat, lon) } }
             delay(5 * 60_000L) // new encounters are saved every few minutes
         }
     }
@@ -205,7 +237,7 @@ fun DetectionMap(
         },
         live = liveCalls.takeIf { showPolice && MapFilter.Item.LIVE !in hiddenOnMap },
         together = together, teammates = teammates, teamEstimate = teamEstimate,
-        air = if (MapFilter.Item.AIR in hiddenOnMap) emptyList() else air, heat = heat, drive = drive, alerts = alerts,
+        air = if (MapFilter.Item.AIR in hiddenOnMap) emptyList() else air, heat = heat, heatFrom = heatFrom, drive = drive, alerts = alerts,
     )
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.clipToBounds()) {
         // A short map (sharing the screen with the list) gets slimmer cards and scrolling buttons.
@@ -464,6 +496,12 @@ private fun androidx.compose.foundation.layout.BoxScope.MapChrome(
             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
         )
         info != null -> InfoCard(info, onClose = { ui.info = null }, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
+        ui.heatPick != null -> HeatCard(
+            ui.heatPick!!, compact,
+            onOpen = { onDetails(it) },
+            onClose = { ui.heatPick = null },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+        )
         together != null -> SearchCard(Modifier.align(Alignment.BottomStart).padding(8.dp).fillMaxWidth(0.72f))
         searched != null -> PlaceCard(
             searched!!, cameras, hotspots, liveCalls,
@@ -524,6 +562,45 @@ private fun InfoCard(info: MapInfo, onClose: () -> Unit, modifier: Modifier = Mo
             info.source?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 info.onOpen?.let { open -> TextButton(onClick = { onClose(); open() }) { Text("Details") } }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onClose) { Text("Close") }
+            }
+        }
+    }
+}
+
+/** What the history heatmap holds near a tapped spot; a row opens that device's details. */
+@Composable
+private fun HeatCard(pick: HeatPick, compact: Boolean, onOpen: (Detection) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val heatDays by MapStyle.heatmapDays.collectAsStateWithLifecycle()
+    val period = MapStyle.HEATMAP_CHOICES.firstOrNull { it.first == heatDays }?.second ?: ""
+    val now = System.currentTimeMillis()
+    Card(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
+            Text(
+                if (pick.rows.size == 1) "1 thing seen here" else "${pick.rows.size} things seen here",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text("Within ${formatShortDistance(pick.radiusM)} · $period", style = MaterialTheme.typography.bodySmall, color = Muted)
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = if (compact) 120.dp else 240.dp).padding(top = 4.dp)) {
+                items(pick.rows.size) { i ->
+                    val r = pick.rows[i]
+                    Column(Modifier.fillMaxWidth().clickable { onOpen(r.latest) }.padding(vertical = 6.dp)) {
+                        Text(r.latest.title, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            buildString {
+                                append(r.latest.source.label)
+                                append(if (r.encounters == 1) " · once" else " · ${r.encounters} times")
+                                append(" · last ").append(ago(now, r.last))
+                                if (r.encounters > 1) append(" · first ").append(ago(now, r.first))
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = Muted,
+                        )
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tap one for details", style = MaterialTheme.typography.bodySmall, color = Muted)
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onClose) { Text("Close") }
             }
@@ -760,6 +837,12 @@ private fun OsmMap(ui: MapUi, layers: MapLayers, onAirDetails: (AirContact) -> U
                 override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
                     InfoWindow.closeAllInfoWindowsOn(this@run)
                     ui.selected.value = null
+                    ui.heatPick = p?.let { g ->
+                        // About a finger's width (the glow's radius) in metres at this zoom.
+                        val px = projection.toPixels(g, null)
+                        val edge = projection.fromPixels(px.x + (28 * resources.displayMetrics.density).toInt(), px.y)
+                        pickHeat(heatLayer.from, g.latitude, g.longitude, Odometer.distanceM(g.latitude, g.longitude, edge.latitude, edge.longitude))
+                    }
                     return false
                 }
 
@@ -878,6 +961,7 @@ private fun OsmMap(ui: MapUi, layers: MapLayers, onAirDetails: (AirContact) -> U
     AndroidView(factory = { mapView }, update = { map ->
         zoomExact // read here so every zoom change re-runs this block and regroups the pins
         heatLayer.update(map, layers.heat)
+        heatLayer.from = layers.heatFrom
         driveLayer.update(map, layers.drive)
         layers.cameras?.let { cameraLayer.update(map, it, zoom) }
         if (layers.hotspots != null) policeLayer.update(map, layers.hotspots, layers.live.orEmpty(), zoom)
@@ -899,7 +983,7 @@ private fun OsmMap(ui: MapUi, layers: MapLayers, onAirDetails: (AirContact) -> U
                     val uid = d.uid
                     setOnMarkerClickListener { _, _ ->
                         InfoWindow.closeAllInfoWindowsOn(map)
-                        ui.selected.value = uid
+                        ui.selected.value = uid; ui.heatPick = null
                         true
                     }
                     map.overlays.add(this)
@@ -947,6 +1031,8 @@ internal fun showCircle(d: Detection, est: LocationEstimate, selected: String?) 
 /** History heatmap on the classic map: a soft red glow per flagged encounter, adding up where they cluster. */
 private class HeatLayer {
     private var shown: List<GeoPoint>? = null
+    /** The history rows behind the glow, for taps. */
+    var from: List<Detection> = emptyList()
     private val overlay = object : Overlay() {
         var points: List<GeoPoint> = emptyList()
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)

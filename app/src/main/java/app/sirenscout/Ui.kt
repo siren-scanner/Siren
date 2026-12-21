@@ -127,7 +127,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
                 historySummaryPrompt(ctx, flagged + ordinary, from, to, scope = "this drive")
             }
         }
-        val now by produceState(System.currentTimeMillis()) {
+        val now by produceWhileVisible(System.currentTimeMillis()) {
             while (true) {
                 value = System.currentTimeMillis()
                 delay(1_000)
@@ -176,7 +176,7 @@ fun SirenScoutApp(onStart: () -> Unit, onStop: () -> Unit) {
 
         // Some phones stop delivering unfiltered BLE results once the screen turns off.
         val view = LocalView.current
-        val keepScreenOn by produceState(true, status.running) {
+        val keepScreenOn by produceWhileVisible(true, status.running) {
             while (true) {
                 value = AutoTune.keepScreenOn(context, Prefs(context))
                 delay(10_000) // notices plugging in or unplugging
@@ -1210,7 +1210,7 @@ internal fun UpdateSettings(prefs: Prefs) {
 /** Live view of what each scanner is receiving, so "is it working?" has a quick answer. */
 @Composable
 private fun ScanHealthPanel() {
-    val now by produceState(System.currentTimeMillis()) {
+    val now by produceWhileVisible(System.currentTimeMillis()) {
         while (true) {
             value = System.currentTimeMillis()
             delay(1_000)
@@ -1274,7 +1274,7 @@ internal fun CarDisplaySettings(prefs: Prefs) {
     var code by remember { mutableStateOf(prefs.carCode) }
     // Interfaces come and go (hotspot, USB tethering), so re-check every few seconds.
     var onWifi by remember { mutableStateOf(prefs.carOnWifi) }
-    val addresses by produceState(CarDisplay.servingAddresses(), on, onWifi) {
+    val addresses by produceWhileVisible(CarDisplay.servingAddresses(), on, onWifi) {
         while (true) {
             value = CarDisplay.servingAddresses()
             delay(3_000)
@@ -1332,7 +1332,7 @@ internal fun CarDisplaySettings(prefs: Prefs) {
                 if (status.running) CarDisplay.restart(code)
             }) { Text("New code") }
         }
-        val serving by produceState(CarDisplay.serving, status.running, on) {
+        val serving by produceWhileVisible(CarDisplay.serving, status.running, on) {
             while (true) {
                 value = CarDisplay.serving
                 delay(1_000)

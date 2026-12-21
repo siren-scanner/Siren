@@ -132,7 +132,7 @@ fun SnoozeButton() {
     val context = LocalContext.current
     remember { Snooze.load(context) }
     val until by Snooze.until.collectAsStateWithLifecycle()
-    val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(15_000) } }
+    val now by produceWhileVisible(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(15_000) } }
     val left = Snooze.minutesLeft(until, maxOf(now, System.currentTimeMillis()))
     var menu by remember { mutableStateOf(false) }
     val label = when {

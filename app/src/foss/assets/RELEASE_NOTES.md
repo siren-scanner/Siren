@@ -2,6 +2,9 @@
 
 Newest first. Each release adds a "## <version> · <date>" section with "- " bullets.
 
+## 2.0.8 · Dec 21, 2026
+- Uses less battery in the background: the map and screen timers now pause when you leave the app (Android was closing Siren for background CPU use).
+
 ## 2.0.7 · Dec 14, 2026
 - Map: tap a spot on the history heatmap to see what was detected there (how often, first and last time); tap one for its details.
 

@@ -90,7 +90,7 @@ internal fun VectorMap(ui: MapUi, layers: MapLayers, onAirDetails: (AirContact) 
     LaunchedEffect(markerColor) { holder.markerColor = markerColor; holder.startLocationIfAllowed() }
 
     // Heading up: turn the map with a real heading (fresh fix, moving), as the classic map does.
-    LaunchedEffect(holder) {
+    WhileVisibleEffect(holder) {
         while (true) {
             delay(1_000)
             holder.trackHeading()

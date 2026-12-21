@@ -165,7 +165,7 @@ fun SirenThemeHost(content: @Composable () -> Unit) {
     val version by SirenTheme.changed.collectAsStateWithLifecycle()
     val choice = remember(version) { Prefs(context).theme }
     var daytime by remember { mutableStateOf(Sun.isDaytime(context)) }
-    if (choice == ThemeChoice.AUTO) LaunchedEffect(Unit) {
+    if (choice == ThemeChoice.AUTO) WhileVisibleEffect {
         while (true) { daytime = Sun.isDaytime(context); delay(60_000) }
     }
     val (scheme, extras) = schemeFor(context, resolvedTheme(choice, daytime))

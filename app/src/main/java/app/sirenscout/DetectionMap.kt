@@ -213,7 +213,10 @@ fun DetectionMap(
         heat = emptyList()
         heatFrom = emptyList()
         ui.heatPick = null
-        if (heatDays == 0) return@LaunchedEffect
+    }
+    // Reloaded on coming back to the app, then every few minutes while it's showing.
+    WhileVisibleEffect(heatDays) {
+        if (heatDays == 0) return@WhileVisibleEffect
         while (true) {
             val since = if (heatDays < 0) 0L else System.currentTimeMillis() - heatDays * 86_400_000L
             val rows = withContext(Dispatchers.IO) {
@@ -354,7 +357,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MapChrome(
         LaunchedEffect(Unit) { withContext(Dispatchers.IO) { KnownCameras.ensureLoaded(context) } }
         // Load cameras around wherever the map is. Polled rather than keyed on the center, which
         // changes with every GPS fix while following; already-covered areas return immediately.
-        LaunchedEffect(engine) {
+        WhileVisibleEffect(engine) {
             while (true) {
                 delay(3_000)
                 val c = where() ?: continue
@@ -367,7 +370,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MapChrome(
     if (showPolice) {
         LaunchedEffect(Unit) { withContext(Dispatchers.IO) { PoliceData.ensureLoaded(context) } }
         // Like the cameras: download a city's police data when the map is looking at it.
-        LaunchedEffect(engine) {
+        WhileVisibleEffect(engine) {
             val live = Prefs(context).liveCalls
             while (true) {
                 delay(10_000)
@@ -398,7 +401,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MapChrome(
 
     // The map's turn, for the compass rose (polled: the two map engines report it differently).
     var bearing by remember { mutableStateOf(0f) }
-    LaunchedEffect(engine) { while (true) { bearing = engine.bearing(); delay(200) } }
+    WhileVisibleEffect(engine) { while (true) { bearing = engine.bearing(); delay(200) } }
     val alerts = layers.alerts
     // Alerts on the map itself: a red bar across the top, which flashes when something new shows up.
     val barHeight = if (alerts.isNotEmpty()) 52.dp else 0.dp

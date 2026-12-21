@@ -79,7 +79,7 @@ fun DetailDialog(
     val live = items[detection.key]
     val d = live ?: detection
     val sig = d.signature
-    val now by produceState(System.currentTimeMillis()) {
+    val now by produceWhileVisible(System.currentTimeMillis()) {
         while (true) {
             value = System.currentTimeMillis()
             delay(500)

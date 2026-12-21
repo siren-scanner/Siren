@@ -2,6 +2,12 @@
 
 Siren Gemini is a prototype edition of Siren with Google's on-device Gemini Nano AI and Google Play services (for the "turn on location" prompt). It needs a phone with Gemini Nano through Android AICore (for example Pixel 9 and 10); Settings > On-device AI says whether yours is supported. Everything runs on the phone; nothing is sent anywhere. It installs next to the regular open-source Siren. Newest first.
 
+## 2.0.8 · Dec 21, 2026
+- Uses less battery in the background: the map and screen timers now pause when you leave the app (Android was closing Siren for background CPU use).
+
+## 2.0.7 · Dec 14, 2026
+- Map: tap a spot on the history heatmap to see what was detected there (how often, first and last time); tap one for its details.
+
 ## 2.0.6 · Dec 8, 2026
 - Tire sensors: after something loud on 315 MHz (like a key fob) turns the tire gain down, it now steps back up once it's quiet again.
 - Stopping a scan no longer counts as a radio dropout in the check-up and problem report.
